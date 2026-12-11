@@ -38,7 +38,7 @@
   }else if(a.mode==='codenames'){
    a.revealed||=[];a.clue??=null;a.guesses||=0;
   }else if(a.mode==='fake_artist'){
-   a.strokes||=[];a.votes||={};a.category??='';a.secret??='';a.last??=null;
+   a.strokes||=[];a.votes||={};a.category??='';a.secret??='';a.last??=null;a.drawOrder||=[...a.artists];
   }
   return a;
  }
@@ -84,19 +84,22 @@
   if(a.mode==='fake_artist'){
    a.wordMode=r.fakeWordMode==='random'?'random':'manual';
    a.master=a.wordMode==='random'?null:a.order[0];a.artists=a.wordMode==='random'?[...a.order]:a.order.slice(1);a.fake=a.artists[Math.floor(rng()*a.artists.length)];
+   a.drawOrder=shuffle(a.artists,rng);
    a.category='';a.secret='';a.phase='topic';a.strokes=[];a.turn=0;a.votes={};a.last=null;
    if(a.wordMode==='random'){const categories=Object.keys(FAKE_WORDS);a.category=categories[Math.floor(rng()*categories.length)];const words=FAKE_WORDS[a.category].split(',');a.secret=words[Math.floor(rng()*words.length)];a.phase='draw';log(a,'fake_topic',{category:a.category});}
   }
   return true;
  }
- function fakeMove(r,id,type,value){
+ function fakeMove(r,id,type,value,rng){
   const a=r.arcade;
   if(a.phase==='topic'&&a.wordMode!=='random'&&type==='topic'&&id===a.master&&value&&typeof value.category==='string'&&typeof value.secret==='string'&&norm(value.category).length>=2&&norm(value.category).length<=45&&norm(value.secret).length>=2&&norm(value.secret).length<=45&&norm(value.category)!==norm(value.secret)){
    a.category=value.category.trim();a.secret=value.secret.trim();a.phase='draw';log(a,'fake_topic',{category:a.category});return true;
   }
-  if(a.phase==='draw'&&type==='draw'&&id===a.artists[a.turn%a.artists.length]&&Array.isArray(value)&&value.length>=2&&value.every(p=>Array.isArray(p)&&p.length===2&&p.every(n=>Number.isInteger(n)&&n>=0&&n<=1000))){
+  if(a.phase==='draw'&&type==='draw'&&id===a.drawOrder[a.turn%a.artists.length]&&Array.isArray(value)&&value.length>=2&&value.every(p=>Array.isArray(p)&&p.length===2&&p.every(n=>Number.isInteger(n)&&n>=0&&n<=1000))){
    a.strokes.push({by:id,points:value});a.turn++;log(a,'fake_draw',{by:id,stroke:a.turn});
-   if(a.turn===a.artists.length*2)a.phase='vote';return true;
+   if(a.turn===a.artists.length*2)a.phase='vote';
+   else if(a.turn===a.artists.length){const previous=a.drawOrder[0];a.drawOrder=shuffle(a.artists,rng);if(a.drawOrder[0]===previous){const j=1+Math.floor(rng()*(a.drawOrder.length-1));[a.drawOrder[0],a.drawOrder[j]]=[a.drawOrder[j],a.drawOrder[0]];}}
+   return true;
   }
   if(a.phase==='vote'&&type==='vote'&&a.artists.includes(id)&&!Object.hasOwn(a.votes,id)&&a.artists.includes(value)&&value!==id){
    a.votes[id]=value;log(a,'fake_vote',{by:id});
@@ -250,7 +253,7 @@
   const next=clone(r);
   hydrate(next.arcade);
   const valid=type==='abort'?(next.status='results',next.arcade.phase='finished',next.result={type:r.gameMode,aborted:true,points:0},log(next.arcade,'abort'),true):
-   (next.arcade.mode==='take6'&&take6Move(next,id,type,value,rng)||next.arcade.mode==='just_one'&&justMove(next,id,type,value)||next.arcade.mode==='wavelength'&&waveMove(next,id,type,value)||next.arcade.mode==='codenames'&&codeMove(next,id,type,value)||next.arcade.mode==='fake_artist'&&fakeMove(next,id,type,value));
+   (next.arcade.mode==='take6'&&take6Move(next,id,type,value,rng)||next.arcade.mode==='just_one'&&justMove(next,id,type,value)||next.arcade.mode==='wavelength'&&waveMove(next,id,type,value)||next.arcade.mode==='codenames'&&codeMove(next,id,type,value)||next.arcade.mode==='fake_artist'&&fakeMove(next,id,type,value,rng));
   if(!valid)return false;
   next.arcade.revision++;
   Object.assign(r,next);return true;
@@ -278,7 +281,7 @@
    const done=r.status==='results',role=id===a.master?'master':id===a.fake?'fake':'artist';
    return {mode:a.mode,phase:a.phase,revision:a.revision,order:[...a.order],master:a.master??null,wordMode:a.wordMode||'manual',artists:[...a.artists],role,
     fake:role==='master'||done||a.phase==='fake_guess'?a.fake:undefined,category:a.category,secret:role==='fake'&&!done?undefined:a.secret,
-    turn:a.turn,drawer:a.phase==='draw'?a.artists[a.turn%a.artists.length]:null,strokes:clone(a.strokes),votes:Object.keys(a.votes).length,voted:Object.hasOwn(a.votes,id),last:a.last?clone(a.last):null,result:r.result?clone(r.result):null};
+    turn:a.turn,drawOrder:[...a.drawOrder],drawer:a.phase==='draw'?a.drawOrder[a.turn%a.artists.length]:null,strokes:clone(a.strokes),votes:Object.keys(a.votes).length,voted:Object.hasOwn(a.votes,id),last:a.last?clone(a.last):null,result:r.result?clone(r.result):null};
   }
   return {mode:a.mode,phase:a.phase,revision:a.revision,round:a.round,step:a.step,order:[...a.order],
    people:Object.fromEntries(a.order.map(p=>[p,{penalty:a.people[p].penalty,count:a.people[p].hand.length,hand:p===id?[...a.people[p].hand]:undefined,chosen:Object.hasOwn(a.picks,p)}])),

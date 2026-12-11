@@ -196,7 +196,7 @@ test('Fake Artist plays a complete four-player game with three artists and a sin
  r=stored(r);const a=r.arcade,fake=a.fake,real=a.artists.filter(id=>id!==fake);
  assert.equal(a.artists.length,3);assert.equal(new Set([a.master,...a.artists]).size,4);
  assert.equal(E.apply(r,a.master,'topic',{category:'สัตว์',secret:'วาฬ'},a.revision),true);r=stored(r);
- for(let i=0;i<6;i++){assert.equal(E.apply(r,a.artists[i%3],'draw',[[10,10],[20,20]],r.arcade.revision),true);r=stored(r);}
+ for(let i=0;i<6;i++){assert.equal(E.apply(r,E.view(r,a.artists[0]).drawer,'draw',[[10,10],[20,20]],r.arcade.revision),true);r=stored(r);}
  assert.equal(r.arcade.phase,'vote');
  for(const id of a.artists){assert.equal(E.apply(r,id,'vote',id===fake?real[0]:fake,r.arcade.revision),true);r=stored(r);}
  assert.equal(r.arcade.phase,'fake_guess');assert.equal(E.apply(r,fake,'fake_guess','ผิด',r.arcade.revision),true);
@@ -208,15 +208,15 @@ test('Fake Artist hides the word and fake identity, then collects two drawing pa
  assert.equal(E.view(r,fake).secret,undefined);assert.equal(E.view(r,real).secret,'นกเพนกวิน');
  assert.equal(E.view(r,real).fake,undefined);assert.equal(E.view(r,a.master).fake,fake);
  assert.equal(E.apply(r,a.master,'draw',[[0,0],[10,10]],1),false);
- assert.equal(E.apply(r,a.artists[1],'draw',[[0,0],[10,10]],1),false);
- assert.equal(E.apply(r,a.artists[0],'draw',[[0,0],[1001,10]],1),false);
- for(let i=0;i<a.artists.length*2;i++)assert.equal(E.apply(r,a.artists[i%a.artists.length],'draw',[[10,i],[50,i]],r.arcade.revision),true);
+ assert.equal(E.apply(r,a.artists.find(id=>id!==E.view(r,real).drawer),'draw',[[0,0],[10,10]],1),false);
+ assert.equal(E.apply(r,E.view(r,real).drawer,'draw',[[0,0],[1001,10]],1),false);
+ for(let i=0;i<a.artists.length*2;i++)assert.equal(E.apply(r,E.view(r,a.artists[0]).drawer,'draw',[[10,i],[50,i]],r.arcade.revision),true);
  assert.equal(r.arcade.phase,'vote');assert.equal(r.arcade.strokes.length,8);
  assert.equal(E.apply(r,a.artists[0],'draw',[[1,1],[2,2]],r.arcade.revision),false);
 });
 test('Fake Artist voting catches the fake but a wrong final guess awards real artists',()=>{
  const r=fakeReady(),a=r.arcade,fake=a.fake;
- for(let i=0;i<a.artists.length*2;i++)E.apply(r,a.artists[i%a.artists.length],'draw',[[10,10],[20,20]],r.arcade.revision);
+ for(let i=0;i<a.artists.length*2;i++)E.apply(r,E.view(r,a.artists[0]).drawer,'draw',[[10,10],[20,20]],r.arcade.revision);
  for(const id of a.artists){const vote=id===fake?a.artists.find(p=>p!==fake):fake;assert.equal(E.apply(r,id,'vote',vote,r.arcade.revision),true);}
  assert.equal(r.arcade.phase,'fake_guess');assert.equal(E.view(r,a.artists.find(p=>p!==fake)).fake,fake);
  assert.equal(E.apply(r,a.master,'fake_guess','ผิด',r.arcade.revision),false);
@@ -227,7 +227,7 @@ test('Fake Artist voting catches the fake but a wrong final guess awards real ar
 test('Fake Artist survives a vote miss or a correct final guess',()=>{
  for(const caught of [false,true]){
   const r=fakeReady(),a=r.arcade,fake=a.fake,other=a.artists.find(p=>p!==fake);
-  for(let i=0;i<a.artists.length*2;i++)E.apply(r,a.artists[i%a.artists.length],'draw',[[10,10],[20,20]],r.arcade.revision);
+  for(let i=0;i<a.artists.length*2;i++)E.apply(r,E.view(r,a.artists[0]).drawer,'draw',[[10,10],[20,20]],r.arcade.revision);
   for(const id of a.artists){const vote=caught?(id===fake?other:fake):(id===other?fake:other);E.apply(r,id,'vote',vote===id?fake:vote,r.arcade.revision);}
   if(caught)E.apply(r,fake,'fake_guess','นกเพนกวิน',r.arcade.revision);
   assert.equal(r.status,'results');assert.deepEqual(r.result.winners,[a.master,fake]);
@@ -239,17 +239,19 @@ test('Fake Artist restores empty strokes and votes from Firebase',()=>{
  const master=r.arcade.master,fake=r.arcade.fake,artists=r.arcade.artists;
  assert.equal(E.view(r,fake).strokes.length,0);
  assert.equal(E.apply(r,master,'topic',{category:'สัตว์',secret:'วาฬ'},r.arcade.revision),true);r=stored(r);
- for(let i=0;i<artists.length*2;i++){assert.equal(E.apply(r,artists[i%artists.length],'draw',[[10,10],[20,20]],r.arcade.revision),true);r=stored(r);}
+ for(let i=0;i<artists.length*2;i++){assert.equal(E.apply(r,E.view(r,artists[0]).drawer,'draw',[[10,10],[20,20]],r.arcade.revision),true);r=stored(r);}
  for(const id of artists){assert.equal(E.apply(r,id,'vote',id===fake?artists.find(p=>p!==fake):fake,r.arcade.revision),true);r=stored(r);}
  assert.equal(r.arcade.phase,'fake_guess');assert.equal(E.apply(r,fake,'fake_guess','วาฬ',r.arcade.revision),true);
  assert.equal(r.status,'results');
 });
 
 test('Codenames stops at the clue limit, allows no extra guesses',()=>{const r=room('codenames',4);E.setup(r,Object.keys(r.players),()=>.37);const a=r.arcade,m=a.spymasters.red,g=a.teams.red.find(x=>x!==m),own=a.keys.map((k,i)=>k==='red'?i:-1).filter(i=>i>=0);assert.ok(E.apply(r,m,'code_clue',{word:'รหัส',number:1},0));assert.ok(E.apply(r,g,'code_guess',own[0],1));assert.equal(r.arcade.turn,'blue');assert.equal(E.apply(r,g,'code_guess',own[1],2),false);});
-test('Fake Artist accepts a continuous stroke longer than 120 samples',()=>{const r=fakeReady();const points=Array.from({length:1001},(_,i)=>[i,i%500]);assert.ok(E.apply(r,r.arcade.artists[0],'draw',points,r.arcade.revision));assert.equal(r.arcade.strokes[0].points.length,1001);});
+test('Fake Artist accepts a continuous stroke longer than 120 samples',()=>{const r=fakeReady();const points=Array.from({length:1001},(_,i)=>[i,i%500]);assert.ok(E.apply(r,E.view(r,r.arcade.artists[0]).drawer,'draw',points,r.arcade.revision));assert.equal(r.arcade.strokes[0].points.length,1001);});
 
 test('Random Fake Artist includes all players, keeps the word secret and awards only actual players',()=>{
- for(const count of [3,4,10])for(const correct of [false,true]){let r=room('fake_artist',count);r.fakeWordMode='random';assert.ok(E.setup(r,Object.keys(r.players),()=>.23));r=stored(r);const a=r.arcade,fake=a.fake,real=a.artists.filter(p=>p!==fake);assert.equal(a.artists.length,count);assert.equal(a.phase,'draw');assert.equal(E.view(r,fake).master,null);assert.equal(E.view(r,fake).secret,undefined);assert.ok(E.view(r,real[0]).secret);assert.equal(E.view(r,real[0]).fake,undefined);assert.ok(a.category);assert.equal(E.apply(r,real[0],'topic',{category:'สัตว์',secret:'แมว'},r.arcade.revision),false);for(let i=0;i<count*2;i++)assert.ok(E.apply(r,a.artists[i%count],'draw',[[0,0],[10,10]],r.arcade.revision));for(const id of a.artists)assert.ok(E.apply(r,id,'vote',id===fake?real[0]:fake,r.arcade.revision));assert.equal(r.arcade.phase,'fake_guess');assert.ok(E.apply(r,fake,'fake_guess',correct?a.secret:'คำตอบผิด',r.arcade.revision));assert.deepEqual(r.result.winners,correct?[fake]:real);assert.ok(Object.keys(r.scores).every(id=>r.players[id]));}
+ for(const count of [3,4,10])for(const correct of [false,true]){let r=room('fake_artist',count);r.fakeWordMode='random';assert.ok(E.setup(r,Object.keys(r.players),()=>.23));r=stored(r);const a=r.arcade,fake=a.fake,real=a.artists.filter(p=>p!==fake);assert.equal(a.artists.length,count);assert.equal(a.phase,'draw');assert.equal(E.view(r,fake).master,null);assert.equal(E.view(r,fake).secret,undefined);assert.ok(E.view(r,real[0]).secret);assert.equal(E.view(r,real[0]).fake,undefined);assert.ok(a.category);assert.equal(E.apply(r,real[0],'topic',{category:'สัตว์',secret:'แมว'},r.arcade.revision),false);for(let i=0;i<count*2;i++)assert.ok(E.apply(r,E.view(r,a.artists[0]).drawer,'draw',[[0,0],[10,10]],r.arcade.revision));for(const id of a.artists)assert.ok(E.apply(r,id,'vote',id===fake?real[0]:fake,r.arcade.revision));assert.equal(r.arcade.phase,'fake_guess');assert.ok(E.apply(r,fake,'fake_guess',correct?a.secret:'คำตอบผิด',r.arcade.revision));assert.deepEqual(r.result.winners,correct?[fake]:real);assert.ok(Object.keys(r.scores).every(id=>r.players[id]));}
 });
 
 test('Three-player Fake Artist requires random word mode',()=>{const r=room('fake_artist',3);assert.equal(E.minPlayers('fake_artist','manual'),4);assert.equal(E.minPlayers('fake_artist','random'),3);assert.equal(E.setup(r,Object.keys(r.players),()=>.23),false);r.fakeWordMode='random';assert.ok(E.setup(r,Object.keys(r.players),()=>.23));assert.equal(r.arcade.artists.length,3);});
+
+test('Fake Artist shuffles each drawing pass without changing colors or skipping a player',()=>{for(const [mode,count] of [['random',3],['manual',4],['random',10]]){let r=room('fake_artist',count);r.fakeWordMode=mode;assert.ok(E.setup(r,Object.keys(r.players),()=>.23));if(mode==='manual')assert.ok(E.apply(r,r.arcade.master,'topic',{category:'สัตว์',secret:'แมว'},r.arcade.revision));const artists=[...r.arcade.artists],first=[...r.arcade.drawOrder];for(let i=0;i<artists.length*2;i++){const v=E.view(r,artists[0]);assert.deepEqual(v.artists,artists);assert.ok(E.apply(r,v.drawer,'draw',[[1,1],[2,2]],r.arcade.revision,()=>.23));r=stored(r);if(i===artists.length-1)assert.notEqual(r.arcade.drawOrder[0],first[0]);}assert.equal(r.arcade.phase,'vote');for(let pass=0;pass<2;pass++)assert.deepEqual(r.arcade.strokes.slice(pass*artists.length,(pass+1)*artists.length).map(s=>s.by).sort(),[...artists].sort());}});

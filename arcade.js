@@ -200,6 +200,7 @@ function renderArcadeFake(r,v,root){
  const p=arcadeBase(root,'A Fake Artist Goes to New York',(v.wordMode==='random'?'สุ่มคำ · ทุกคนร่วมวาด':'คนตั้งคำ · จับคนไม่รู้คำ'),`${Math.min(v.turn,2*v.artists.length)}/${2*v.artists.length} เส้น`);
  const info=document.createElement('p');info.className='ag-status';info.textContent=done?v.result?.aborted?'ยุติเกมแล้ว':`${v.result?.winners?.map(id=>arcadeName(r,id)).join(', ')} ชนะ`:v.phase==='topic'?`รอ ${arcadeName(r,v.master)} ตั้งคำ`:v.phase==='draw'?`ตาของ ${arcadeName(r,v.drawer)} · รอบ ${Math.floor(v.turn/v.artists.length)+1}/2`:v.phase==='vote'?'โหวตว่าใครคือศิลปินปลอม':`จับศิลปินปลอมได้ · รอทายคำสุดท้าย`;p.append(info);
  const role=document.createElement('p');role.textContent=v.role==='master'?'คุณเป็นผู้จัดคำ (ไม่ต้องวาด)':v.role==='fake'?'คุณเป็นศิลปินปลอม · รู้แค่หมวด':'คุณเป็นศิลปิน · ช่วยกันวาด';p.append(role);
+ if(v.phase==='draw'){const queue=document.createElement('p');queue.className='muted';queue.textContent='ลำดับวาดรอบนี้: '+v.drawOrder.map((id,i)=>`${i+1}. ${arcadeName(r,id)}${id===v.drawer?' (กำลังวาด)':''}`).join(' → ');p.append(queue);}
  if(v.phase==='topic'&&!done&&v.role==='master'){
   const cat=arcadeInput(p,'หมวด','เช่น สัตว์');const secret=arcadeInput(p,'คำที่จะวาด','เช่น นกเพนกวิน');cat.maxLength=45;secret.maxLength=45;
   arcadeButton(p,'เริ่มวาด',()=>arcadeSend('topic',{category:cat.value,secret:secret.value}));
@@ -235,7 +236,7 @@ function renderArcadeFake(r,v,root){
   if(v.role==='fake'){const input=arcadeInput(p,'คำที่ทุกคนวาด','ทายคำลับ');arcadeButton(p,'ยืนยันคำตอบ',()=>arcadeSend('fake_guess',input.value));}
  }
  if(done&&!v.result?.aborted){const t=document.createElement('p');t.textContent=`คำ: ${v.secret} · ศิลปินปลอม: ${arcadeName(r,v.fake)}`;p.append(t);}
- const help=document.createElement('details');help.className='ag-details';help.innerHTML='<summary>กติกาสั้น ๆ</summary><p>โหมดคนตั้งคำ: ผู้จัดคำเลือกหมวดและคำลับ โหมดสุ่มคำ: ระบบสุ่มหมวดและคำลับให้ ทุกคนร่วมวาด ศิลปินทุกคนรู้คำ ยกเว้นศิลปินปลอมที่รู้แค่หมวด วาดคนละเส้นสองรอบโดยไม่เขียนตัวอักษร ลากได้ไม่จำกัดความยาว แต่ปล่อยเมาส์หรือนิ้วเมื่อใดจะจบตาทันที</p><p>ศิลปินโหวตหาคนปลอม ถ้าจับได้ คนปลอมยังทายคำได้อีกหนึ่งครั้ง ถ้าทายถูกคนปลอมชนะ (รวมผู้จัดคำถ้ามี)</p>';root.append(help);
+ const help=document.createElement('details');help.className='ag-details';help.innerHTML='<summary>กติกาสั้น ๆ</summary><p>โหมดคนตั้งคำ: ผู้จัดคำเลือกหมวดและคำลับ โหมดสุ่มคำ: ระบบสุ่มหมวดและคำลับให้ ทุกคนร่วมวาด ศิลปินทุกคนรู้คำ ยกเว้นศิลปินปลอมที่รู้แค่หมวด สุ่มลำดับผู้วาดใหม่ทุกครั้งที่เริ่มรอบวาด วาดคนละเส้นสองรอบโดยไม่เขียนตัวอักษร ลากได้ไม่จำกัดความยาว แต่ปล่อยเมาส์หรือนิ้วเมื่อใดจะจบตาทันที</p><p>ศิลปินโหวตหาคนปลอม ถ้าจับได้ คนปลอมยังทายคำได้อีกหนึ่งครั้ง ถ้าทายถูกคนปลอมชนะ (รวมผู้จัดคำถ้ามี)</p>';root.append(help);
  arcadeHostControls(root,r,done);
 }
 function arcadeHostControls(root,r,done){
