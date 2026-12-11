@@ -7,7 +7,7 @@
   just_one:{name:'Just One',min:3,max:7,defaultCount:4,mark:'✎',tag:'ใบ้คำร่วมกัน · คำซ้ำถูกตัด',bots:false,help:'ผู้ทายเลือกเลข 1–5 คนอื่นใบ้หนึ่งคำ · 3–4 คนใบ้คนละสองคำ'},
   wavelength:{name:'Wavelength',min:2,max:10,defaultCount:4,mark:'◒',tag:'ใบ้ตำแหน่ง · ปรับหน้าปัด',bots:false,help:'เล่นร่วมกัน 8 รอบ คนใบ้เห็นเป้าหมาย คนอื่นช่วยกันปรับหน้าปัด'},
   codenames:{name:'Codenames',min:4,max:10,defaultCount:4,mark:'▦',tag:'ใบ้คำ · ค้นหาสายลับ',bots:false,help:'แบ่งสองทีมอัตโนมัติ ทีมละหนึ่งหัวหน้าสายลับ · ผู้ทายผลัดกันเปิดคำ'},
-  fake_artist:{name:'A Fake Artist Goes to New York',min:4,max:10,defaultCount:4,mark:'✽',tag:'วาดรูป · ตามหาคนไม่รู้คำ',bots:false,help:'เลือกให้คนตั้งคำหรือระบบสุ่มคำ · วาดคนละหนึ่งเส้นสองรอบ แล้วโหวตหาศิลปินปลอม'}
+  fake_artist:{name:'A Fake Artist Goes to New York',min:4,max:10,defaultCount:4,mark:'✽',tag:'วาดรูป · ตามหาคนไม่รู้คำ',bots:false,help:'สุ่มคำ 3–10 คน / คนตั้งคำ 4–10 คน · วาดคนละหนึ่งเส้นสองรอบ แล้วโหวตหาศิลปินปลอม'}
  };
  const JUST_WORDS='ช้าง,รถไฟ,กาแฟ,ดวงจันทร์,ร่ม,ภูเขา,แมว,ทะเล,นาฬิกา,หุ่นยนต์,จักรยาน,โรงเรียน,ขนมปัง,นักบิน,สะพาน,มะม่วง,กล้อง,พายุ,กระเป๋า,ดอกไม้,คอมพิวเตอร์,ปลาโลมา,หนังสือ,ตู้เย็น,ฟุตบอล,ดวงดาว,เกาะ,ตลาด,เครื่องบิน,ป่า,ผีเสื้อ,น้ำตก,หมวก,เต่า,ช็อกโกแลต,วาฬ,ปราสาท,ลิฟต์,รถเมล์,พิซซ่า,โคมไฟ,สนามบิน,ไอศกรีม,หมาป่า,กีตาร์,สวนสัตว์,ส้ม,เต็นท์,ฝน,หมอน,พัดลม,แม่น้ำ,นักสืบ,เค้ก,มังกร,แมงมุม,โรงหนัง,ลูกโป่ง,โต๊ะ,คีย์บอร์ด,เรือ,รองเท้า,ดินสอ,สายรุ้ง,ปลาหมึก,เสือ,สิงโต,ปรอท,หมากรุก,กล้วย,ท้องฟ้า,รถถัง,ไวโอลิน,โทรศัพท์,น้ำแข็ง,สับปะรด,นักดนตรี,ลูกเต๋า,ประตู,เพชร,กระต่าย,ดาวอังคาร,เรือดำน้ำ,พีระมิด,กังหัน,พรม,อูฐ,หิมะ,สนามเด็กเล่น,เก้าอี้,ปลาวาฬ,แบตเตอรี่,มะเขือเทศ,รถแข่ง,พิพิธภัณฑ์'.split(',');
  const FAKE_WORDS={
@@ -21,6 +21,7 @@
   'ตัวละครและอาชีพ':'นักบิน,นักดับเพลิง,พ่อครัว,หมอ,โจรสลัด,นักมายากล,เจ้าหญิง,หุ่นยนต์,แม่มด,นักบินอวกาศ,นักสืบ,นางเงือก'
  };
  const SPECTRA=[['เงียบ','เสียงดัง'],['ธรรมดา','หรูหรา'],['น่าเบื่อ','ตื่นเต้น'],['โบราณ','ทันสมัย'],['เบา','หนัก'],['ปลอดภัย','เสี่ยง'],['ร้อน','เย็น'],['ราคาถูก','ราคาแพง'],['เล็ก','ใหญ่'],['ช้า','เร็ว'],['คุ้นเคย','แปลกใหม่'],['มีประโยชน์','ไร้ประโยชน์'],['เป็นทางการ','สบาย ๆ'],['ส่วนตัว','สาธารณะ'],['จริงจัง','ขำขัน'],['ธรรมชาติ','ประดิษฐ์'],['ง่าย','ยาก'],['น่ากลัว','น่ารัก'],['สั้น','ยาว'],['หวาน','ขม'],['สะอาด','สกปรก'],['สำคัญน้อย','สำคัญมาก']];
+ const minPlayers=(mode,wordMode)=>mode==='fake_artist'&&wordMode==='random'?3:GAMES[mode]?.min;
  const norm=s=>String(s||'').normalize('NFC').trim().toLocaleLowerCase().replace(/\s+/g,' ');
  const clone=x=>JSON.parse(JSON.stringify(x));
  // Realtime Database omits empty arrays, objects and nulls. Restore the
@@ -58,7 +59,7 @@
  }
  function setup(r,ids,rng=Math.random){
   const meta=GAMES[r?.gameMode],count=Number(r?.arcadeCount||meta?.max);
-  if(!meta||r.status!=='lobby'||ids.length!==count||count<meta.min||count>meta.max||new Set(ids).size!==ids.length||!ids.every(id=>r.players?.[id]))return false;
+  if(!meta||r.status!=='lobby'||ids.length!==count||count<minPlayers(r.gameMode,r.fakeWordMode)||count>meta.max||new Set(ids).size!==ids.length||!ids.every(id=>r.players?.[id]))return false;
   const a={mode:r.gameMode,order:shuffle(ids,rng),people:{},round:1,revision:0,phase:'choose',history:{},eventNo:0};
   r.arcade=a;r.gamePlayers=clone(r.players);r.playerProfiles={...(r.playerProfiles||{}),...clone(r.players)};
   r.gamesPlayed=(Number(r.gamesPlayed)||0)+1;r.status='arcade_playing';r.result=null;
@@ -315,6 +316,6 @@
   for(let i=0;i<n;i++){let k=1;while(r.players['arcade_bot_'+k])k++;const id='arcade_bot_'+k,p={name:'Bot '+k,avatar:'robot',bot:true};r.players[id]=p;r.playerProfiles[id]=p;r.scores[id]=0;}
   return true;
  }
- const api={GAMES,setup,apply,view,botMove,nextBotAction,manageBots,bullheads,shuffle};
+ const api={GAMES,minPlayers,setup,apply,view,botMove,nextBotAction,manageBots,bullheads,shuffle};
  if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.ArcadeEngine=api;
 })(typeof globalThis!=='undefined'?globalThis:this);

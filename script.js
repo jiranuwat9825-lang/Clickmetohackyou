@@ -2567,7 +2567,7 @@ $('createConfirmBtn').onclick=async()=>{
  if(mode==='cryptid'&&(![2,3,4,5].includes(cryptidCount)||!CryptidEngine.MAPS[cryptidMap])){toast('เลือกจำนวนผู้เล่น 2–5 คน','error');return;}
  if(mode==='avalon'&&![8,9,10].includes(avalonCount)){toast('เลือกจำนวนผู้เล่น 8, 9 หรือ 10 คน','error');return;}
  if(isTabletopMode(mode)&&(!Number.isInteger(tabletopCount)||tabletopCount<2||tabletopCount>TabletopEngine.GAMES[mode].max)){toast('ตรวจสอบจำนวนผู้เล่น','error');return;}
- if(isArcadeMode(mode)&&(!Number.isInteger(arcadeCount)||arcadeCount<ArcadeEngine.GAMES[mode].min||arcadeCount>ArcadeEngine.GAMES[mode].max)){toast('ตรวจสอบจำนวนผู้เล่น','error');return;}
+ if(isArcadeMode(mode)&&(!Number.isInteger(arcadeCount)||arcadeCount<ArcadeEngine.minPlayers(mode,$('arcadeCreateFakeMode').value)||arcadeCount>ArcadeEngine.GAMES[mode].max)){toast('ตรวจสอบจำนวนผู้เล่น','error');return;}
  if(!Number.isInteger(n)||n<1||n>99){toast('จำนวนรอบ/นาทีต้องอยู่ระหว่าง 1–99','error');return;}
  if(mode==='spyfall'&&!Object.values(pack.groups).some(g=>new Set(g.map(norm)).size>=2)){toast('หมวดนี้ต้องมีกลุ่มที่มีคำไม่ซ้ำอย่างน้อย 2 คำสำหรับ Spyfall','error');return;}
  if(!['insider','whoami_custom','avalon','cryptid','cheese','coup','liar_deck','liar_dice'].includes(mode)&&!isArcadeMode(mode)&&!wordsOf(pack).length){toast('หมวดไม่มีคำ','error');return;}

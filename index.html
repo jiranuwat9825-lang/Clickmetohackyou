@@ -94,7 +94,7 @@
 </div>
 <div id="createDetails" hidden>
 <div id="tabletopCreateSettings" class="lobby-category" hidden><h3 id="tabletopCreateTitle">ตั้งค่าเกม</h3><label for="tabletopCreateCount">จำนวนผู้เล่น</label><select id="tabletopCreateCount"><option value="2">2 คน</option><option value="3">3 คน</option><option value="4" selected>4 คน</option></select><p id="tabletopCreateSummary" class="muted hint"></p></div>
-<div id="arcadeCreateSettings" class="lobby-category" hidden><h3 id="arcadeCreateTitle">ตั้งค่าเกม</h3><label for="arcadeCreateCount">จำนวนผู้เล่น</label><select id="arcadeCreateCount"></select><div id="arcadeCreateFakeOptions" hidden><label for="arcadeCreateFakeMode">วิธีเลือกคำ</label><select id="arcadeCreateFakeMode"><option value="manual">คนตั้งคำ (มีผู้จัดคำ)</option><option value="random">สุ่มคำอัตโนมัติ (ทุกคนได้วาด)</option></select></div><p id="arcadeCreateSummary" class="muted hint"></p></div>
+<div id="arcadeCreateSettings" class="lobby-category" hidden><h3 id="arcadeCreateTitle">ตั้งค่าเกม</h3><label for="arcadeCreateCount">จำนวนผู้เล่น</label><select id="arcadeCreateCount"></select><div id="arcadeCreateFakeOptions" hidden><label for="arcadeCreateFakeMode">วิธีเลือกคำ</label><select id="arcadeCreateFakeMode"><option value="manual">คนตั้งคำ (4–10 คน)</option><option value="random">สุ่มคำอัตโนมัติ (3–10 คน)</option></select></div><p id="arcadeCreateSummary" class="muted hint"></p></div>
 <div id="whoCustomCreateSettings" class="lobby-category" hidden>
  <h3>ตั้งค่าผู้เล่นตั้งคำเอง</h3>
  <div class="insider-settings-grid">
@@ -164,7 +164,7 @@
  <div id="tabletopBotTools" class="tabletop-bot-tools"><p id="tabletopBotCount" class="muted"></p><div class="tabletop-buttons"><button id="tabletopAddBot" type="button" class="btn soft">เพิ่มบอท 1 ตัว</button><button id="tabletopFillBots" type="button" class="btn primary">เติมบอทให้ครบ</button><button id="tabletopRemoveBots" type="button" class="btn outline">ลบบอททั้งหมด</button></div></div>
 </div>
 <div id="arcadeLobbySettings" class="lobby-category" hidden>
- <h3 id="arcadeLobbyTitle">ตั้งค่าเกม</h3><label for="arcadeLobbyCount">จำนวนผู้เล่น</label><select id="arcadeLobbyCount"></select><div id="arcadeLobbyFakeOptions" hidden><label for="arcadeLobbyFakeMode">วิธีเลือกคำ</label><select id="arcadeLobbyFakeMode"><option value="manual">คนตั้งคำ (มีผู้จัดคำ)</option><option value="random">สุ่มคำอัตโนมัติ (ทุกคนได้วาด)</option></select></div>
+ <h3 id="arcadeLobbyTitle">ตั้งค่าเกม</h3><label for="arcadeLobbyCount">จำนวนผู้เล่น</label><select id="arcadeLobbyCount"></select><div id="arcadeLobbyFakeOptions" hidden><label for="arcadeLobbyFakeMode">วิธีเลือกคำ</label><select id="arcadeLobbyFakeMode"><option value="manual">คนตั้งคำ (4–10 คน)</option><option value="random">สุ่มคำอัตโนมัติ (3–10 คน)</option></select></div>
  <button id="arcadeLobbySave" type="button" class="btn soft">บันทึกการตั้งค่า</button>
  <p id="arcadeLobbyHint" class="muted hint"></p>
  <div id="arcadeBotTools" class="tabletop-bot-tools"><p id="arcadeBotCount" class="muted"></p><div class="tabletop-buttons"><button id="arcadeAddBot" type="button" class="btn soft">เพิ่มบอท 1 ตัว</button><button id="arcadeFillBots" type="button" class="btn primary">เติมบอทให้ครบ</button><button id="arcadeRemoveBots" type="button" class="btn outline">ลบบอททั้งหมด</button></div></div>
@@ -363,7 +363,7 @@
 <script src="hero-slideshow.js?v=20261121"></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
-<script src="script.js?v=fake-random-20261211"></script>
+<script src="script.js?v=fake-three-20261211"></script>
 <script src="forbidden-engine.js?v=forbidden-20261125"></script>
 <script src="forbidden.js?v=game-controls-20261125"></script>
 <script src="insider.js?v=hub-update-20261118"></script>
@@ -375,8 +375,8 @@
 <script src="cheese.js?v=party-rules-20261211"></script>
 <script src="tabletop-engine.js?v=party-rules-20261211"></script>
 <script src="tabletop.js?v=party-rules-20261211"></script>
-<script src="arcade-engine.js?v=fake-random-20261211"></script>
-<script src="arcade.js?v=fake-random-20261211"></script>
-<script src="game-desk.js?v=fake-artist-four-20261125"></script>
+<script src="arcade-engine.js?v=fake-three-20261211"></script>
+<script src="arcade.js?v=fake-three-20261211"></script>
+<script src="game-desk.js?v=fake-three-20261211"></script>
 </body>
 </html>

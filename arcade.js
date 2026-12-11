@@ -3,22 +3,24 @@ const AG=ArcadeEngine;
 let arcadeBusy=false,arcadeRenderKey='',arcadeAutoAt=0;
 const arcadeKey=r=>[roomId,r.gameMode,r.gamesPlayed,r.arcade?.revision].join(':');
 const arcadeName=(r,id)=>(r.players?.[id]||r.gamePlayers?.[id]||r.playerProfiles?.[id])?.name||'ผู้เล่น';
-function arcadeSelect(prefix,mode,value){
+function arcadeSelect(prefix,mode,value,wordMode='manual'){
  const select=$(prefix+'Count'),meta=AG.GAMES[mode];if(!meta)return;
- if(select.dataset.mode!==mode){select.replaceChildren();for(let n=meta.min;n<=meta.max;n++){const o=document.createElement('option');o.value=String(n);o.textContent=n+' คน';select.append(o);}select.dataset.mode=mode;}
- select.value=String(value);
+ const min=AG.minPlayers(mode,wordMode),key=mode+':'+min;
+ if(select.dataset.mode!==key){select.replaceChildren();for(let n=min;n<=meta.max;n++){const o=document.createElement('option');o.value=String(n);o.textContent=n+' คน';select.append(o);}select.dataset.mode=key;}
+ select.value=String(Math.max(min,Math.min(meta.max,Number(value)||meta.defaultCount||min)));
 }
 function arcadeCreateSettings(mode){
  const meta=AG.GAMES[mode],count=Math.max(meta.min,Math.min(meta.max,meta.defaultCount||4));
  $('arcadeCreateFakeOptions').hidden=mode!=='fake_artist';$('arcadeCreateFakeMode').value='manual';
  arcadeSelect('arcadeCreate',mode,count);$('arcadeCreateTitle').textContent='ตั้งค่า '+meta.name;$('arcadeCreateSummary').textContent=meta.help||meta.tag;
 }
+$('arcadeCreateFakeMode').onchange=()=>arcadeSelect('arcadeCreate','fake_artist',$('arcadeCreateCount').value,$('arcadeCreateFakeMode').value);
 function renderArcadeLobby(r){
  const meta=AG.GAMES[r.gameMode],panel=$('arcadeLobbySettings'),count=Number(r.arcadeCount||meta.defaultCount||meta.min);
  panel.hidden=false;
  const wordMode=r.fakeWordMode==='random'?'random':'manual';
  $('arcadeLobbyFakeOptions').hidden=r.gameMode!=='fake_artist';
- const key=[roomId,r.gameMode,count,wordMode].join(':');if(panel.dataset.savedKey!==key){arcadeSelect('arcadeLobby',r.gameMode,count);$('arcadeLobbyFakeMode').value=wordMode;panel.dataset.savedKey=key;}
+ const key=[roomId,r.gameMode,count,wordMode].join(':');if(panel.dataset.savedKey!==key){$('arcadeLobbyFakeMode').value=wordMode;arcadeSelect('arcadeLobby',r.gameMode,count,wordMode);panel.dataset.savedKey=key;}
  $('arcadeLobbyFakeMode').disabled=!isHost||arcadeBusy;
  $('arcadeLobbyTitle').textContent='ตั้งค่า '+meta.name;
  $('arcadeLobbyCount').disabled=!isHost||arcadeBusy;$('arcadeLobbySave').hidden=!isHost;
@@ -30,11 +32,12 @@ function renderArcadeLobby(r){
  $('arcadeAddBot').disabled=$('arcadeFillBots').disabled=arcadeBusy||players.length>=count;
  $('arcadeRemoveBots').disabled=arcadeBusy||!bots;
 }
-$('arcadeLobbyCount').onchange=$('arcadeLobbyFakeMode').onchange=()=>renderArcadeLobby(roomState);
+$('arcadeLobbyCount').onchange=()=>renderArcadeLobby(roomState);
+$('arcadeLobbyFakeMode').onchange=()=>{if(roomState?.gameMode!=='fake_artist')return;arcadeSelect('arcadeLobby','fake_artist',$('arcadeLobbyCount').value,$('arcadeLobbyFakeMode').value);renderArcadeLobby(roomState);};
 $('arcadeLobbySave').onclick=async()=>{
  if(!roomId||!isHost||arcadeBusy)return;
  const id=roomId,count=Number($('arcadeLobbyCount').value),wordMode=$('arcadeLobbyFakeMode').value==='random'?'random':'manual';arcadeBusy=true;
- try{const result=await getRef().transaction(r=>{const meta=AG.GAMES[r?.gameMode];if(id!==roomId||!meta||r.hostId!==myId||r.status!=='lobby'||!Number.isInteger(count)||count<meta.min||count>meta.max||Object.keys(r.players||{}).length>count)return;r.arcadeCount=count;if(r.gameMode==='fake_artist')r.fakeWordMode=wordMode;r.lastActivityAt=TIMESTAMP();return r;},undefined,false);toast(result.committed?'บันทึกแล้ว':'ตรวจสอบจำนวนผู้เล่น',result.committed?'success':'error');}
+ try{const result=await getRef().transaction(r=>{const meta=AG.GAMES[r?.gameMode];if(id!==roomId||!meta||r.hostId!==myId||r.status!=='lobby'||!Number.isInteger(count)||count<AG.minPlayers(r.gameMode,wordMode)||count>meta.max||Object.keys(r.players||{}).length>count)return;r.arcadeCount=count;if(r.gameMode==='fake_artist')r.fakeWordMode=wordMode;r.lastActivityAt=TIMESTAMP();return r;},undefined,false);toast(result.committed?'บันทึกแล้ว':'ตรวจสอบจำนวนผู้เล่น',result.committed?'success':'error');}
  catch(e){error(e);}finally{arcadeBusy=false;if(id===roomId&&roomState)renderArcadeRoom(roomState);}
 };
 async function arcadeBots(action){
