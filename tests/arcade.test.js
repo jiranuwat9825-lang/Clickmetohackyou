@@ -126,10 +126,13 @@ test('Wavelength keeps target private, lets teammates set dial and reveals once'
  assert.equal(E.apply(r,psychic,'dial',target,1),false);
  assert.equal(E.apply(r,other,'dial',target,1),true);
  assert.equal(E.apply(r,other,'reveal',null,2),false);
- assert.equal(E.apply(r,setter,'reveal',null,2),true);
+ assert.equal(E.apply(r,setter,'reveal',null,2),false);
+ assert.equal(E.apply(r,setter,'confirm_dial',target,2),true);
+ assert.equal(E.view(r,other).target,undefined);
+ assert.equal(E.apply(r,setter,'reveal',null,3),true);
  assert.equal(E.view(r,other).target,target);assert.equal(r.arcade.total,4);
- assert.equal(E.apply(r,setter,'reveal',null,3),false);
- assert.equal(E.apply(r,setter,'next',null,3),true);assert.equal(r.arcade.round,2);
+ assert.equal(E.apply(r,setter,'reveal',null,4),false);
+ assert.equal(E.apply(r,setter,'next',null,4),true);assert.equal(r.arcade.round,2);
 });
 test('Wavelength eight rounds produce a single shared award',()=>{
  const r=room('wavelength',2);E.setup(r,Object.keys(r.players),()=>.2);
@@ -137,6 +140,7 @@ test('Wavelength eight rounds produce a single shared award',()=>{
   const a=r.arcade,psychic=a.order[(n-1)%2],setter=a.order[n%2];
   assert.equal(E.apply(r,psychic,'clue','คำใบ้',a.revision),true);
   assert.equal(E.apply(r,setter,'dial',a.targets[n-1],r.arcade.revision),true);
+  assert.equal(E.apply(r,setter,'confirm_dial',a.targets[n-1],r.arcade.revision),true);
   assert.equal(E.apply(r,setter,'reveal',null,r.arcade.revision),true);
   assert.equal(E.apply(r,setter,'next',null,r.arcade.revision),true);
  }
@@ -148,7 +152,7 @@ test('Wavelength survives omitted dial and clue fields after Firebase round trip
  for(let round=1;round<=8;round++){
   const a=r.arcade,psychic=a.order[(round-1)%2],setter=a.order[round%2];
   assert.equal(E.view(r,setter).dial,null);
-  for(const [id,type,value] of [[psychic,'clue','สวน'],[setter,'dial',a.targets[round-1]],[setter,'reveal',null],[setter,'next',null]]){
+  for(const [id,type,value] of [[psychic,'clue','สวน'],[setter,'dial',a.targets[round-1]],[setter,'confirm_dial',a.targets[round-1]],[setter,'reveal',null],[setter,'next',null]]){
    assert.equal(E.apply(r,id,type,value,r.arcade.revision),true);r=stored(r);
   }
  }
@@ -255,3 +259,5 @@ test('Random Fake Artist includes all players, keeps the word secret and awards 
 test('Three-player Fake Artist requires random word mode',()=>{const r=room('fake_artist',3);assert.equal(E.minPlayers('fake_artist','manual'),4);assert.equal(E.minPlayers('fake_artist','random'),3);assert.equal(E.setup(r,Object.keys(r.players),()=>.23),false);r.fakeWordMode='random';assert.ok(E.setup(r,Object.keys(r.players),()=>.23));assert.equal(r.arcade.artists.length,3);});
 
 test('Fake Artist shuffles each drawing pass without changing colors or skipping a player',()=>{for(const [mode,count] of [['random',3],['manual',4],['random',10]]){let r=room('fake_artist',count);r.fakeWordMode=mode;assert.ok(E.setup(r,Object.keys(r.players),()=>.23));if(mode==='manual')assert.ok(E.apply(r,r.arcade.master,'topic',{category:'สัตว์',secret:'แมว'},r.arcade.revision));const artists=[...r.arcade.artists],first=[...r.arcade.drawOrder];for(let i=0;i<artists.length*2;i++){const v=E.view(r,artists[0]);assert.deepEqual(v.artists,artists);assert.ok(E.apply(r,v.drawer,'draw',[[1,1],[2,2]],r.arcade.revision,()=>.23));r=stored(r);if(i===artists.length-1)assert.notEqual(r.arcade.drawOrder[0],first[0]);}assert.equal(r.arcade.phase,'vote');for(let pass=0;pass<2;pass++)assert.deepEqual(r.arcade.strokes.slice(pass*artists.length,(pass+1)*artists.length).map(s=>s.by).sort(),[...artists].sort());}});
+
+test('Wavelength keeps independent live positions, supports long clues, and locks before revealing',()=>{let r=room('wavelength',4);E.setup(r,Object.keys(r.players),()=>.4);const a=r.arcade,[psychic,setter,other]=a.order,clue='คำใบ้ยาวหลายประโยค '.repeat(120);assert.ok(E.apply(r,psychic,'clue',clue,0));assert.ok(E.apply(r,setter,'dial',20,1));assert.ok(E.apply(r,other,'dial',80,2));r=stored(r);assert.equal(E.view(r,setter).dials[setter],20);assert.equal(E.view(r,setter).dials[other],80);assert.equal(E.view(r,other).dial,null);assert.equal(E.view(r,other).target,undefined);assert.equal(E.apply(r,other,'confirm_dial',80,3),false);assert.ok(E.apply(r,setter,'confirm_dial',30,3));assert.equal(E.view(r,other).dial,30);assert.equal(E.view(r,other).target,undefined);assert.equal(E.apply(r,other,'dial',90,4),false);assert.ok(E.apply(r,setter,'reveal',null,4));assert.ok(E.apply(r,setter,'next',null,5));assert.deepEqual(E.view(r,other).dials,{});});

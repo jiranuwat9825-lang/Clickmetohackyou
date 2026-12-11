@@ -5,7 +5,7 @@
  const GAMES={
   take6:{name:'6 nimmt!',min:2,max:10,mark:'Ⅵ',tag:'วางไพ่พร้อมกัน · เลี่ยงแต้มลบ',bots:true},
   just_one:{name:'Just One',min:3,max:7,defaultCount:4,mark:'✎',tag:'ใบ้คำร่วมกัน · คำซ้ำถูกตัด',bots:false,help:'ผู้ทายเลือกเลข 1–5 คนอื่นใบ้หนึ่งคำ · 3–4 คนใบ้คนละสองคำ'},
-  wavelength:{name:'Wavelength',min:2,max:10,defaultCount:4,mark:'◒',tag:'ใบ้ตำแหน่ง · ปรับหน้าปัด',bots:false,help:'เล่นร่วมกัน 8 รอบ คนใบ้เห็นเป้าหมาย คนอื่นช่วยกันปรับหน้าปัด'},
+  wavelength:{name:'Wavelength',min:2,max:10,defaultCount:4,mark:'◒',tag:'ใบ้ตำแหน่ง · ปรับหน้าปัด',bots:false,help:'เล่นร่วมกัน 8 รอบ คนใบ้เห็นเป้าหมาย ผู้ทายเลื่อนตำแหน่งของตัวเองแบบสด คนยืนยันล็อกคำตอบทีม'},
   codenames:{name:'Codenames',min:4,max:10,defaultCount:4,mark:'▦',tag:'ใบ้คำ · ค้นหาสายลับ',bots:false,help:'แบ่งสองทีมอัตโนมัติ ทีมละหนึ่งหัวหน้าสายลับ · ผู้ทายผลัดกันเปิดคำ'},
   fake_artist:{name:'A Fake Artist Goes to New York',min:4,max:10,defaultCount:4,mark:'✽',tag:'วาดรูป · ตามหาคนไม่รู้คำ',bots:false,help:'สุ่มคำ 3–10 คน / คนตั้งคำ 4–10 คน · วาดคนละหนึ่งเส้นสองรอบ แล้วโหวตหาศิลปินปลอม'}
  };
@@ -34,7 +34,7 @@
   }else if(a.mode==='just_one'){
    a.clues||={};a.removed||=[];a.picked??=null;
   }else if(a.mode==='wavelength'){
-   a.dial??=null;a.clue??='';a.last??=null;
+   a.dial??=null;a.dials||={};a.clue??='';a.last??=null;
   }else if(a.mode==='codenames'){
    a.revealed||=[];a.clue??=null;a.guesses||=0;
   }else if(a.mode==='fake_artist'){
@@ -72,7 +72,7 @@
   }
   if(a.mode==='wavelength'){
    a.spectra=shuffle(SPECTRA,rng).slice(0,8);a.targets=Array.from({length:8},()=>Math.min(100,Math.floor(rng()*101)));
-   a.round=1;a.total=0;a.dial=null;a.clue='';a.phase='clue';a.last=null;
+   a.round=1;a.total=0;a.dial=null;a.dials={};a.clue='';a.phase='clue';a.last=null;
   }
   if(a.mode==='codenames'){
    const members=shuffle(a.order,rng);a.teams={red:members.filter((_,i)=>i%2===0),blue:members.filter((_,i)=>i%2===1)};
@@ -141,17 +141,18 @@
  }
  function waveMove(r,id,type,value){
   const a=r.arcade,psychic=a.order[(a.round-1)%a.order.length],setter=a.order[a.round%a.order.length];
-  if(a.phase==='clue'&&type==='clue'&&id===psychic&&typeof value==='string'&&norm(value).length>=1&&norm(value).length<=100&&!/\d/.test(value)){
+  if(a.phase==='clue'&&type==='clue'&&id===psychic&&typeof value==='string'&&norm(value).length>=1&&!/\d/.test(value)){
    a.clue=value.trim();a.phase='dial';log(a,'wave_clue',{by:id,clue:a.clue});return true;
   }
-  if(a.phase==='dial'&&type==='dial'&&id!==psychic&&Number.isInteger(value)&&value>=0&&value<=100){a.dial=value;return true;}
-  if(a.phase==='dial'&&type==='reveal'&&id===setter&&a.dial!==null){
+  if(a.phase==='dial'&&type==='dial'&&id!==psychic&&Number.isInteger(value)&&value>=0&&value<=100){a.dials[id]=value;return true;}
+  if(a.phase==='dial'&&type==='confirm_dial'&&id===setter&&Number.isInteger(value)&&value>=0&&value<=100){a.dials[id]=value;a.dial=value;a.phase='locked';log(a,'wave_lock',{by:id,dial:value,round:a.round});return true;}
+  if(a.phase==='locked'&&type==='reveal'&&id===setter&&a.dial!==null){
    const target=a.targets[a.round-1],delta=Math.abs(a.dial-target),points=delta<=2?4:delta<=6?3:delta<=12?2:delta<=20?1:0;
    a.total+=points;a.last={target,dial:a.dial,points};a.phase='reveal';log(a,'wave_reveal',{...a.last,round:a.round});return true;
   }
   if(a.phase==='reveal'&&type==='next'&&id===setter){
    if(a.round===8){if(a.total>=16)finish(r,a.order);else{r.status='results';a.phase='finished';r.result={type:'wavelength',winners:[],points:0,total:a.total};log(a,'end',{winners:[]});}}
-   else {a.round++;a.clue='';a.dial=null;a.last=null;a.phase='clue';}return true;
+   else {a.round++;a.clue='';a.dial=null;a.dials={};a.last=null;a.phase='clue';}return true;
   }
   return false;
  }
@@ -269,7 +270,7 @@
   }
   if(a.mode==='wavelength'){
    const psychic=a.order[(a.round-1)%a.order.length],setter=a.order[a.round%a.order.length];
-   return {mode:a.mode,phase:a.phase,revision:a.revision,order:[...a.order],round:a.round,total:a.total,spectrum:[...a.spectra[a.round-1]],psychic,setter,clue:a.clue,dial:a.dial,
+   return {mode:a.mode,phase:a.phase,revision:a.revision,order:[...a.order],round:a.round,total:a.total,spectrum:[...a.spectra[a.round-1]],psychic,setter,clue:a.clue,dial:a.dial,dials:{...a.dials},
     target:id===psychic||a.phase==='reveal'||a.phase==='finished'?a.targets[a.round-1]:undefined,last:a.last?clone(a.last):null,result:r.result?clone(r.result):null};
   }
   if(a.mode==='codenames'){

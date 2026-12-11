@@ -1274,3 +1274,21 @@ label, .muted.hint { font-size: 13px; }
 .forbidden-actions .btn.danger{min-height:58px;font-size:1rem}
 .forbidden-winners{font-size:1.1rem;font-weight:800;color:var(--green)}
 @media(max-width:620px){.forbidden-head{flex-direction:column}.forbidden-clock{width:100%}.forbidden-actions,.forbidden-actions .btn{width:100%}}
+
+/* Wavelength live positions: separate player lanes prevent overlapping markers. */
+.ag-wave-meter { min-height:48px; margin:12px 12px 3px; border-radius:16px; background:linear-gradient(90deg,#53687e,#d4dde0,#b7a393); }
+.ag-wave-meter .ag-marker.is-player { width:12px;height:10px;border:1px solid #fff;border-radius:8px;box-shadow:0 1px 4px #0008;transition:left .09s linear;z-index:2; }
+.ag-wave-meter .ag-marker.is-player[hidden] { display:none; }
+.ag-wave-meter .ag-marker.is-confirmed,.ag-wave-meter .ag-marker.is-target { top:-6px;height:calc(100% + 12px);width:7px;z-index:3; }
+.ag-wave-meter .ag-marker.is-confirmed { background:#faff00;box-shadow:0 0 5px #fff,0 0 14px #faff00,0 0 24px #eaff00; }
+.ag-wave-meter .ag-marker.is-target { background:#ff303d;box-shadow:0 0 8px #ff303d;z-index:4;width:5px; }
+.ag-wave-ticks { display:flex;justify-content:space-between;font-size:12px;margin:0 8px 8px;opacity:.8; }
+.ag-wave-roster { display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:6px; }
+.ag-wave-person { display:flex;align-items:center;gap:6px;padding:7px;border:1px solid var(--line);border-radius:9px;min-width:0; }
+.ag-wave-person strong { overflow-wrap:anywhere;min-width:0; }
+.ag-wave-dot { display:inline-block;flex:none;width:13px;height:13px;border-radius:50%;border:1px solid currentColor; }
+.ag-wave-person-value { margin-left:auto;white-space:nowrap;font-size:12px; }
+.ag-wave-range { max-width:none; }.ag-wave-range input[type="range"] { min-height:32px;touch-action:pan-y; }
+.ag-wave-clue { white-space:pre-wrap;overflow-wrap:anywhere; }
+.ag-panel .ag-field textarea { width:100%;resize:vertical;min-height:86px;padding:10px 12px;color:var(--text);background:var(--panel);border:1px solid var(--line);border-radius:10px;font:inherit; }
+.ag-wave-final { font-weight:700; }

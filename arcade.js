@@ -1,6 +1,9 @@
 /* Room controls and compact, responsive views for the additional party games. */
 const AG=ArcadeEngine;
 let arcadeBusy=false,arcadeRenderKey='',arcadeAutoAt=0;
+let waveLive=null;
+const waveColors=['#367fe7','#9c5de6','#17a674','#f58a32','#29a8c0','#de60b0','#7e9e39','#a47a55','#5363b8','#008f92'];
+const waveRoundKey=r=>[roomId,r.gamesPlayed,r.arcade?.round].join(':');
 const arcadeKey=r=>[roomId,r.gameMode,r.gamesPlayed,r.arcade?.revision].join(':');
 const arcadeName=(r,id)=>(r.players?.[id]||r.gamePlayers?.[id]||r.playerProfiles?.[id])?.name||'ผู้เล่น';
 function arcadeSelect(prefix,mode,value,wordMode='manual'){
@@ -109,6 +112,7 @@ function renderArcade(r){
  const key=arcadeKey(r)+':'+arcadeBusy;if(arcadeRenderKey===key)return;arcadeRenderKey=key;
  if(v.mode==='just_one'){renderArcadeJust(r,v,root);return;}
  if(v.mode==='wavelength'){renderArcadeWave(r,v,root);return;}
+ waveLive=null;
  if(v.mode==='codenames'){renderArcadeCode(r,v,root);return;}
  if(v.mode==='fake_artist'){renderArcadeFake(r,v,root);return;}
  renderArcadeTake6(r,v,root);
@@ -151,30 +155,69 @@ function renderArcadeJust(r,v,root){
  const help=document.createElement('details');help.className='ag-details';help.innerHTML='<summary>กติกาสั้น ๆ</summary><p>ผู้ทายเลือกเลข 1–5 โดยไม่เห็นคำ คนอื่นเขียนคำใบ้ลับ คำที่ซ้ำหรือคล้ายกันต้องตัดก่อนเปิดให้ผู้ทายดู ทายถูกเก็บ 1 ใบ ข้ามทิ้ง 1 ใบ ทายผิดทิ้ง 2 ใบ</p><p>มี 13 ใบ · ถ้าทายถูกอย่างน้อย 9 ใบ ทุกคนได้ 1 แต้ม</p>';root.append(help);
  arcadeHostControls(root,r,done);
 }
+// Preserve the mounted slider on live snapshots, and coalesce drag events.
+function waveQueue(s,value){
+ if(waveLive!==s||s.locking||roomState?.arcade?.phase!=='dial')return;
+ s.local=value;s.pending=value;wavePaint(s,s.view);waveFlush(s);
+}
+function waveFlush(s){
+ if(s.sending||s.pending===null||s.locking||waveLive!==s)return;
+ const value=s.pending;s.pending=null;s.sending=true;
+ const id=roomId,player=myId;
+ getRef().transaction(r=>{if(id!==roomId||player!==myId||r?.gameMode!=='wavelength'||waveRoundKey(r)!==s.key||!AG.apply(r,player,'dial',value,r.arcade.revision))return;r.lastActivityAt=TIMESTAMP();return r;},undefined,false)
+ .then(result=>{if(waveLive===s&&!result.committed&&s.pending===null&&!s.locking){s.local=null;wavePaint(s,s.view);}})
+ .catch(e=>{if(waveLive===s){if(s.pending===null)s.local=null;error(e);wavePaint(s,s.view);}})
+ .finally(()=>{setTimeout(()=>{s.sending=false;if(waveLive===s){wavePaint(s,s.view);waveFlush(s);}},90);});
+}
+async function waveConfirm(s){
+ if(waveLive!==s||s.locking||arcadeBusy||myId!==s.view.setter)return;
+ const id=roomId,value=Number(s.range.value),player=myId;s.locking=true;s.pending=null;wavePaint(s,s.view);
+ try{const result=await getRef().transaction(r=>{if(id!==roomId||player!==myId||r?.gameMode!=='wavelength'||waveRoundKey(r)!==s.key||!AG.apply(r,player,'confirm_dial',value,r.arcade.revision))return;r.lastActivityAt=TIMESTAMP();return r;},undefined,false);if(!result.committed)toast('สถานะเกมเปลี่ยนแล้ว ลองใหม่อีกครั้ง','error');}
+ catch(e){error(e);}finally{s.locking=false;if(waveLive===s)wavePaint(s,s.view);}
+}
+function wavePaint(s,v){
+ s.view=v;
+ if(s.local!==null&&!s.sending&&s.pending===null&&v.dials[myId]===s.local)s.local=null;
+ for(const id of v.order){const row=s.rows[id];if(!row)continue;const value=id===myId&&s.local!==null?s.local:v.dials[id];row.mark.hidden=value===undefined;row.mark.style.left=(value??50)+'%';row.value.textContent=value===undefined?'ยังไม่เลือก':value+' / 100';}
+ if(s.range){if(s.local===null)s.range.value=String(v.dials[myId]??50);s.output.textContent=s.range.value+' / 100';s.range.disabled=s.locking||arcadeBusy;}
+ if(s.confirm)s.confirm.disabled=s.locking||arcadeBusy;
+}
 function renderArcadeWave(r,v,root){
- const done=r.status==='results',psychic=v.psychic===myId,setter=v.setter===myId;
+ const done=r.status==='results',psychic=v.psychic===myId,setter=v.setter===myId,key=waveRoundKey(r);
+ if(!done&&v.phase==='dial'&&waveLive?.key===key&&waveLive.root===root){wavePaint(waveLive,v);return;}
+ waveLive=null;
  const p=arcadeBase(root,'Wavelength','หาจุดบนสเกลด้วยคำใบ้',`รอบ ${v.round}/8 · ${v.total} แต้ม`);
- const info=document.createElement('p');info.className='ag-status';info.textContent=done?`จบเกม · รวม ${v.total} แต้ม`:v.phase==='clue'?`คนใบ้: ${arcadeName(r,v.psychic)}`:v.phase==='dial'?`คนยืนยันหน้าปัด: ${arcadeName(r,v.setter)}`:`เปิดเป้าหมายแล้ว · รอบนี้ +${v.last?.points||0} แต้ม`;p.append(info);
+ const info=document.createElement('p');info.className='ag-status';info.textContent=done?`จบเกม · รวม ${v.total} แต้ม`:v.phase==='clue'?`คนใบ้: ${arcadeName(r,v.psychic)}`:v.phase==='dial'?`ผู้ยืนยันคำตอบทีม: ${arcadeName(r,v.setter)}`:v.phase==='locked'?'ล็อกคำตอบทีมแล้ว · รอเปิดเฉลย':`เปิดเป้าหมายแล้ว · รอบนี้ +${v.last?.points||0} แต้ม`;p.append(info);
+ if(v.clue){const t=document.createElement('p');t.textContent='คำใบ้: '+v.clue;t.className='ag-wave-clue';p.append(t);}
  const spectrum=document.createElement('div');spectrum.className='ag-spectrum';const left=document.createElement('strong');left.textContent=v.spectrum[0];const right=document.createElement('strong');right.textContent=v.spectrum[1];spectrum.append(left,right);p.append(spectrum);
- const meter=document.createElement('div');meter.className='ag-meter';p.append(meter);
- if(v.target!==undefined){const mark=document.createElement('span');mark.className='ag-marker is-target';mark.style.left=v.target+'%';mark.title='เป้าหมาย '+v.target;meter.append(mark);}
- if(v.dial!==null){const mark=document.createElement('span');mark.className='ag-marker is-dial';mark.style.left=v.dial+'%';mark.title='หน้าปัด '+v.dial;meter.append(mark);}
- if(!done&&v.phase==='clue'){
-  const t=document.createElement('p');t.textContent=psychic?`เป้าหมายของคุณ: ${v.target}/100 · ยกตัวอย่างสิ่งที่อยู่ตรงตำแหน่งนี้`:'รอคนใบ้ดูตำแหน่งลับและส่งคำใบ้';p.append(t);
-  if(psychic){const input=arcadeInput(p,'คำใบ้หนึ่งคำหรือวลี','เช่น รถไฟเหาะ');arcadeButton(p,'ส่งคำใบ้',()=>arcadeSend('clue',input.value));}
+ const meter=document.createElement('div');meter.className='ag-meter ag-wave-meter';p.append(meter);
+ const ticks=document.createElement('div');ticks.className='ag-wave-ticks';for(const n of [0,25,50,75,100]){const t=document.createElement('span');t.textContent=n;ticks.append(t);}p.append(ticks);
+ const marker=(value,cls,label)=>{const mark=document.createElement('span');mark.className='ag-marker '+cls;mark.style.left=value+'%';mark.title=label;mark.setAttribute('aria-label',label);meter.append(mark);return mark;};
+ const s={key,root,view:v,rows:{},local:null,pending:null,sending:false,locking:false,range:null,output:null,confirm:null};
+ const roster=document.createElement('div');roster.className='ag-wave-roster';p.append(roster);
+ v.order.forEach((id,i)=>{const color=waveColors[i],row=document.createElement('div');row.className='ag-wave-person';const name=document.createElement('strong');name.textContent=arcadeName(r,id)+(id===myId?' (คุณ)':'');const dot=document.createElement('span');dot.className='ag-wave-dot';dot.style.background=color;const value=document.createElement('span');value.className='ag-wave-person-value';row.append(name,dot,value);roster.append(row);
+ if(id===v.psychic){value.textContent='คนใบ้';return;}
+ if(v.phase==='clue'){value.textContent='ผู้ทาย';return;}
+ const mark=marker(v.dials[id]??50,'is-player',arcadeName(r,id));mark.style.background=color;mark.style.top=(7+v.order.filter((x,j)=>j<i&&x!==v.psychic).length*13)+'px';mark.style.borderColor=color;s.rows[id]={mark,value};
+ });
+ if(v.phase!=='clue')meter.style.height=(24+(v.order.length-1)*13)+'px';
+ if(v.dial!==null)marker(v.dial,'is-confirmed','คำตอบทีม '+v.dial);
+ if(v.target!==undefined)marker(v.target,'is-target','เป้าหมาย '+v.target);
+ if(v.phase==='clue'&&!done){
+  const t=document.createElement('p');t.textContent=psychic?`เป้าหมายของคุณ: ${v.target}/100 · ยกตัวอย่างสิ่งที่อยู่ตรงตำแหน่งนี้`:'รอคนใบ้ส่งคำใบ้';p.append(t);
+  if(psychic){const label=document.createElement('label');label.className='ag-field';label.textContent='คำใบ้ (ไม่จำกัดความยาว)';const input=document.createElement('textarea');input.rows=3;input.placeholder='พิมพ์คำหรือประโยคที่ต้องการใบ้';label.append(input);p.append(label);arcadeButton(p,'ส่งคำใบ้',()=>arcadeSend('clue',input.value));}
  }
- if(!done&&v.phase==='dial'){
-  const t=document.createElement('p');t.textContent=`คำใบ้: ${v.clue}`;t.className='ag-wave-clue';p.append(t);
-  if(psychic){const msg=document.createElement('p');msg.className='muted';msg.textContent='ให้คนอื่นคุยกันแล้วปรับหน้าปัด คุณเป็นคนใบ้ในรอบนี้';p.append(msg);}
-  else {const wrap=document.createElement('label');wrap.className='ag-field';wrap.textContent='ตำแหน่งหน้าปัด';const range=document.createElement('input');range.type='range';range.min='0';range.max='100';range.value=String(v.dial??50);const output=document.createElement('strong');output.textContent=range.value+' / 100';range.oninput=()=>output.textContent=range.value+' / 100';wrap.append(range,output);p.append(wrap);arcadeButton(p,'วางหน้าปัด',()=>arcadeSend('dial',Number(range.value)),true);}
-  if(setter&&v.dial!==null)arcadeButton(p,'เปิดเป้าหมาย',()=>arcadeSend('reveal'));
+ if(v.phase==='dial'&&!done){
+  waveLive=s;
+  if(psychic){const msg=document.createElement('p');msg.className='muted';msg.textContent='ดูตำแหน่งที่เพื่อนกำลังเลือกได้แบบสด';p.append(msg);}
+  else{const wrap=document.createElement('label');wrap.className='ag-field ag-wave-range';wrap.textContent='เลื่อนตำแหน่งของคุณ';const range=document.createElement('input');range.type='range';range.min='0';range.max='100';range.step='1';range.value=String(v.dials[myId]??50);range.style.accentColor=waveColors[v.order.indexOf(myId)];const output=document.createElement('strong');s.range=range;s.output=output;range.oninput=()=>waveQueue(s,Number(range.value));range.onchange=()=>waveQueue(s,Number(range.value));wrap.append(range,output);p.append(wrap);
+   if(setter)s.confirm=arcadeButton(p,'ยืนยันคำตอบทีม',()=>waveConfirm(s));else{const note=document.createElement('p');note.className='muted';note.textContent='ตำแหน่งของคุณจะแสดงให้เพื่อนเห็นทันที · ผู้ยืนยันเลือกคำตอบสุดท้าย';p.append(note);}
+  }
  }
- if(!done&&v.phase==='reveal'){
-  const t=document.createElement('p');t.textContent=`เป้าหมาย ${v.last.target} · หน้าปัด ${v.last.dial} · ได้ ${v.last.points} แต้ม`;p.append(t);
-  if(setter)arcadeButton(p,v.round===8?'ดูผลเกม':'รอบถัดไป',()=>arcadeSend('next'));
- }
- const help=document.createElement('details');help.className='ag-details';help.innerHTML='<summary>กติกาสั้น ๆ</summary><p>คนใบ้เห็นตำแหน่งลับระหว่างสองขั้ว แล้วให้คำใบ้ คนอื่นหารือกันและปรับหน้าปัด คนยืนยันเปิดเฉลย</p><p>โหมดร่วมมือ 8 รอบ ใกล้เป้าหมายได้ 1–4 แต้ม รวมอย่างน้อย 16 แต้ม ทุกคนได้ +1 คะแนนในห้อง</p>';root.append(help);
- arcadeHostControls(root,r,done);
+ if(v.phase==='locked'&&!done){const t=document.createElement('p');t.className='ag-wave-final';t.textContent='คำตอบทีม: '+v.dial+' / 100';p.append(t);if(setter)arcadeButton(p,'เปิดเฉลย',()=>arcadeSend('reveal'));}
+ if(v.last){const t=document.createElement('p');t.textContent=`เฉลย ${v.last.target} · คำตอบทีม ${v.last.dial} · ได้ ${v.last.points} แต้ม`;p.append(t);if(!done&&v.phase==='reveal'&&setter)arcadeButton(p,v.round===8?'ดูผลเกม':'รอบถัดไป',()=>arcadeSend('next'));}
+ const help=document.createElement('details');help.className='ag-details';help.innerHTML='<summary>กติกาสั้น ๆ</summary><p>คนใบ้เห็นเป้าหมายลับ พิมพ์คำใบ้ได้ไม่จำกัดความยาว (ไม่ใช้ตัวเลข) ผู้ทายเลื่อนแถบสีของตัวเองได้พร้อมกัน คนยืนยันล็อกคำตอบทีมเป็นสีเหลืองเรืองแสง แล้วเปิดเฉลยสีแดง</p><p>เล่นร่วมกัน 8 รอบ ใกล้เป้าหมายได้ 0–4 แต้ม รวมอย่างน้อย 16 แต้ม ทุกคนได้ +1 คะแนนในห้อง</p>';root.append(help);
+ wavePaint(s,v);arcadeHostControls(root,r,done);
 }
 function renderArcadeCode(r,v,root){
  const done=r.status==='results',team=v.teams.red.includes(myId)?'red':'blue',master=v.spymasters[team]===myId,active=v.turn===team;
