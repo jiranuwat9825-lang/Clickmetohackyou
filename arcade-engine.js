@@ -81,7 +81,7 @@
   if(a.phase==='topic'&&type==='topic'&&id===a.master&&value&&typeof value.category==='string'&&typeof value.secret==='string'&&norm(value.category).length>=2&&norm(value.category).length<=45&&norm(value.secret).length>=2&&norm(value.secret).length<=45&&norm(value.category)!==norm(value.secret)){
    a.category=value.category.trim();a.secret=value.secret.trim();a.phase='draw';log(a,'fake_topic',{category:a.category});return true;
   }
-  if(a.phase==='draw'&&type==='draw'&&id===a.artists[a.turn%a.artists.length]&&Array.isArray(value)&&value.length>=2&&value.length<=120&&value.every(p=>Array.isArray(p)&&p.length===2&&p.every(n=>Number.isInteger(n)&&n>=0&&n<=1000))){
+  if(a.phase==='draw'&&type==='draw'&&id===a.artists[a.turn%a.artists.length]&&Array.isArray(value)&&value.length>=2&&value.every(p=>Array.isArray(p)&&p.length===2&&p.every(n=>Number.isInteger(n)&&n>=0&&n<=1000))){
    a.strokes.push({by:id,points:value});a.turn++;log(a,'fake_draw',{by:id,stroke:a.turn});
    if(a.turn===a.artists.length*2)a.phase='vote';return true;
   }
@@ -111,14 +111,14 @@
   if(type==='end_turn'){
    a.turn=team==='red'?'blue':'red';a.phase='clue';a.clue=null;a.guesses=0;log(a,'code_end',{by:id});return true;
   }
-  if(type==='code_guess'&&Number.isInteger(value)&&value>=0&&value<25&&!a.revealed.includes(value)){
+  if(type==='code_guess'&&a.clue&&a.guesses<a.clue.number&&Number.isInteger(value)&&value>=0&&value<25&&!a.revealed.includes(value)){
    const key=a.keys[value];a.revealed.push(value);a.guesses++;log(a,'code_guess',{by:id,index:value,key});
    if(key==='assassin'){finish(r,a.teams[team==='red'?'blue':'red']);return true;}
    if(key==='red'||key==='blue'){
     a.remaining[key]--;
     if(a.remaining[key]===0){finish(r,a.teams[key]);return true;}
    }
-   if(key!==team||a.guesses>=a.clue.number+1){a.turn=team==='red'?'blue':'red';a.phase='clue';a.clue=null;a.guesses=0;}
+   if(key!==team||a.guesses>=a.clue.number){a.turn=team==='red'?'blue':'red';a.phase='clue';a.clue=null;a.guesses=0;}
    return true;
   }
   return false;

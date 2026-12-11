@@ -91,12 +91,12 @@
  function validBid(a,bid){return Number.isInteger(bid?.count)&&bid.count>=1&&bid.count<=living(a).length*5&&Number.isInteger(bid.face)&&bid.face>=1&&bid.face<=6&&(!a.last||bid.count>a.last.count||(bid.count===a.last.count&&bid.face>a.last.face));}
  function resolveLiar(r,id,type,rng){
   const a=r.tabletop,last=a.last;if(!last||last.by===id||(type==='spot_on'&&a.mode!=='liar_dice'))return false;
-  let truthful,actual=null;
+  let truthful,actual=null;const participants=living(a);
   if(a.mode==='liar_deck')truthful=last.cards.every(c=>c===a.rank||c==='J');
-  else{actual=living(a).reduce((n,p)=>n+a.people[p].dice.filter(x=>x===last.face).length,0);truthful=type==='spot_on'?actual===last.count:actual>=last.count;}
+  else{actual=living(a).reduce((n,p)=>n+a.people[p].dice.filter(x=>x===last.face||x===1).length,0);truthful=type==='spot_on'?actual===last.count:actual>=last.count;}
   const losers=type==='spot_on'?(truthful?living(a).filter(p=>p!==id):[id]):[truthful?id:last.by];
   for(const loser of losers){const p=a.people[loser];if(a.mode==='liar_deck'){p.pulls++;p.out=p.pulls===p.trigger;}else{p.penalties++;p.out=p.penalties>=2;}}
-  a.reveal={kind:type,challenger:id,bidder:last.by,loser:losers.length===1?losers[0]:null,losers,truthful,actual,cards:a.mode==='liar_deck'?[...last.cards]:[],dice:a.mode==='liar_dice'?Object.fromEntries(living(a).concat(losers).map(p=>[p,[...a.people[p].dice]])):{},out:losers.some(p=>a.people[p].out),outPlayers:losers.filter(p=>a.people[p].out),starter:type==='spot_on'&&truthful?id:losers[0]};
+  a.reveal={kind:type,challenger:id,bidder:last.by,loser:losers.length===1?losers[0]:null,losers,truthful,actual,cards:a.mode==='liar_deck'?[...last.cards]:[],dice:a.mode==='liar_dice'?Object.fromEntries(participants.map(p=>[p,[...a.people[p].dice]])):{},out:losers.some(p=>a.people[p].out),outPlayers:losers.filter(p=>a.people[p].out),starter:type==='spot_on'&&truthful?id:losers[0]};
   event(a,'reveal',a.reveal);a.ready={};a.phase='reveal';finish(r);return true;
  }
  function liarApply(r,id,type,value,rng){
@@ -170,8 +170,8 @@
    return {id,type:'play',value:shuffle(real.length&&rng()<.7?real:bluff.length?bluff:real,rng).slice(0,1+Math.floor(rng()*3))};
   }
   const dice=v.people[id].dice,total=v.alive.length*5,unknown=total-5;
-  function probability(b){const have=dice.filter(n=>n===b.face).length,need=Math.max(0,b.count-have);if(need>unknown)return 0;let result=0;for(let k=need;k<=unknown;k++){let comb=1;for(let j=1;j<=k;j++)comb=comb*(unknown-j+1)/j;result+=comb*(1/6)**k*(5/6)**(unknown-k);}return result;}
-  function exactProbability(b){const need=b.count-dice.filter(n=>n===b.face).length;if(need<0||need>unknown)return 0;let comb=1;for(let j=1;j<=need;j++)comb=comb*(unknown-j+1)/j;return comb*(1/6)**need*(5/6)**(unknown-need);}
+  function probability(b){const chance=b.face===1?1/6:1/3,have=dice.filter(n=>n===b.face||n===1).length,need=Math.max(0,b.count-have);if(need>unknown)return 0;let result=0;for(let k=need;k<=unknown;k++){let comb=1;for(let j=1;j<=k;j++)comb=comb*(unknown-j+1)/j;result+=comb*chance**k*(1-chance)**(unknown-k);}return result;}
+  function exactProbability(b){const chance=b.face===1?1/6:1/3,need=b.count-dice.filter(n=>n===b.face||n===1).length;if(need<0||need>unknown)return 0;let comb=1;for(let j=1;j<=need;j++)comb=comb*(unknown-j+1)/j;return comb*chance**need*(1-chance)**(unknown-need);}
   if(v.last&&exactProbability(v.last)>.38)return {id,type:'spot_on'};
   if(v.last&&probability(v.last)<.34)return {id,type:'challenge'};
   let best=null,score=-1;

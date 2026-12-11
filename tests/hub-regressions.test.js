@@ -266,7 +266,7 @@ test('Steal Cheese renders every phase and results from RTDB-shaped snapshots',(
   h.setRoom(r);h.now(now);h.run('renderRoom(roomState)');assert.deepEqual(h.errors,[]);phases.add(r.cheese.phase);if(r.status==='results')break;
   const engine=require('../cheese-engine'),next=engine.nextBot(r,now,()=>.25);if(next)assert.ok(engine.apply(r,next.id,next.type,next.value,now,r.cheese.revision));else now=r.cheese.deadline;
  }
- for(const phase of ['prepare','night','recruit','intel','discuss','vote','finished'])assert.ok(phases.has(phase),phase);
+ for(const phase of ['prepare','night','intel','discuss','vote','finished'])assert.ok(phases.has(phase),phase);
 });
 
 test('Steal Cheese rolls once, keeps the animation across snapshots and reveals the saved dice afterwards',async()=>{

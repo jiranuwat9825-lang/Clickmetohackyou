@@ -244,3 +244,6 @@ test('Fake Artist restores empty strokes and votes from Firebase',()=>{
  assert.equal(r.arcade.phase,'fake_guess');assert.equal(E.apply(r,fake,'fake_guess','วาฬ',r.arcade.revision),true);
  assert.equal(r.status,'results');
 });
+
+test('Codenames stops at the clue limit, allows no extra guesses',()=>{const r=room('codenames',4);E.setup(r,Object.keys(r.players),()=>.37);const a=r.arcade,m=a.spymasters.red,g=a.teams.red.find(x=>x!==m),own=a.keys.map((k,i)=>k==='red'?i:-1).filter(i=>i>=0);assert.ok(E.apply(r,m,'code_clue',{word:'รหัส',number:1},0));assert.ok(E.apply(r,g,'code_guess',own[0],1));assert.equal(r.arcade.turn,'blue');assert.equal(E.apply(r,g,'code_guess',own[1],2),false);});
+test('Fake Artist accepts a continuous stroke longer than 120 samples',()=>{const r=fakeReady();const points=Array.from({length:1001},(_,i)=>[i,i%500]);assert.ok(E.apply(r,r.arcade.artists[0],'draw',points,r.arcade.revision));assert.equal(r.arcade.strokes[0].points.length,1001);});

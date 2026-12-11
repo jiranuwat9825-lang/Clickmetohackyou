@@ -16,12 +16,10 @@ test('a lone sleepyhead may peek at exactly one die, while witnesses and four-pl
 test('cheese is stolen at the thief’s first wake hour and only awake witnesses learn who took it',()=>{
  const r=fixture(5);prepare(r);toHour(r,2);assert.equal(r.cheese.stolenHour,2);assert.equal(E.intel(r,'b').sightings.h2.witness,'a');assert.equal(E.intel(r,'c').sightings.h2,undefined);assert.deepEqual(r.cheese.followers,['b']);
 });
-test('5 players: choose one visible witness as follower, never all witnesses or a sleeping mouse',()=>{
- const r=fixture(5);r.cheese.dice.c=[2];prepare(r);toHour(r,2);assert.equal(r.cheese.recruitCount,1);assert.equal(E.apply(r,'a','followers',['d'],r.cheese.deadline-1),false);assert.equal(E.apply(r,'a','followers',['b','c'],r.cheese.deadline-1),false);action(r,'a','followers',['c'],r.cheese.deadline-1);assert.deepEqual(r.cheese.followers,['c']);
+test('All player counts auto-select at most one co-awake follower, never a sleeper',()=>{
+ for(const n of [4,5,6,7,8]){const r=fixture(n);if(n===4)for(const id of r.cheese.order)r.cheese.dice[id]=[r.cheese.dice[id][0],6];r.cheese.dice.c=n===4?[2,6]:[2];prepare(r);toHour(r,2);assert.equal(r.cheese.deadline,1000+26000);assert.equal(r.cheese.followers.length,1);assert.ok(['b','c'].includes(r.cheese.followers[0]));assert.equal(E.apply(r,'a','followers',['d'],r.cheese.deadline-1),false);assert.equal(E.intel(r,r.cheese.followers[0]).knownThief,'a');nightDone(r);assert.equal(r.cheese.phase,'intel');assert.equal(r.cheese.followers.length,1);}
 });
-test('6/7/8-player follower counts and private team visibility match the rulebook',()=>{
- for(const n of [6,7,8]){const r=fixture(n);prepare(r);nightDone(r);assert.equal(r.cheese.phase,'recruit');const selected=r.cheese.recruitEligible.slice(0,n===6?1:2);action(r,'a','followers',selected,r.cheese.deadline-1);assert.equal(r.cheese.phase,'intel');assert.deepEqual(r.cheese.followers,selected);const info=E.intel(r,selected[0]);assert.equal(info.knownThief,n===7?null:'a');assert.deepEqual(info.knownFollowers,selected);assert.equal(E.intel(r,'a').knownFollowers.length,n===6?1:2);}
-});
+test('No follower when the thief wakes alone',()=>{const r=fixture(5);r.cheese.dice.b=[1];prepare(r);nightDone(r);assert.equal(r.cheese.followers.length,0);});
 test('a tie that includes the thief catches them; the Fall Mouse overrides a tied thief win',()=>{
  for(const fall of [false,true]){const r=fixture(6);r.cheese.phase='vote';r.cheese.deadline=10000;r.cheese.followers=['f'];r.cheese.fall=fall?'b':null;r.roles.b=fall?'fall':'sleepy';for(const [id,target] of Object.entries({a:'b',b:'a',c:'a',d:'b',e:'a',f:'b'}))action(r,id,'vote',target,1001);assert.equal(r.status,'results');assert.equal(r.result.caught,true);assert.deepEqual(r.result.winners,fall?['b']:['a','b','c','d','e','f'].filter(p=>p!=='a'&&p!=='f'));assert.equal(r.result.winner,fall?'fall':'sleepy');const before=JSON.stringify(r);assert.equal(E.apply(r,'a','vote','b',1002),false);assert.equal(JSON.stringify(r),before);}
 });
@@ -36,6 +34,6 @@ test('4–8 players and optional Fall Mouse complete 80 bot simulations, includi
    const next=E.nextBot(r,time,rng);if(next)action(r,next.id,next.type,next.value,time);else if(r.cheese.deadline)time=r.cheese.deadline;else assert.fail('no progress '+r.cheese.phase);
    r=prune(r);
   }
-  assert.equal(r.status,'results');assert.ok(r.result.winners.length);assert.equal((r.cheese.followers||[]).length,n===4?0:n===5?(r.cheese.recruitCount||0):n===6?1:2);
+  assert.equal(r.status,'results');assert.ok(r.result.winners.length);assert.ok((r.cheese.followers||[]).length<=1);
  }
 });

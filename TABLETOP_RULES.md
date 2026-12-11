@@ -15,7 +15,7 @@
   hidden losing position in six slots persists throughout the match. One penalty advances
   one slot. After resolution, redeal to the survivors.
 - **Liar's Dice:** classic Liar's Bar dice mode, 2–4 players, five dice each.
-  Ones are not wild. Raise quantity, or keep quantity and increase the face.
+  Ones are wild for all faces, counted once per die (a bid of one counts only ones). Raise quantity, or keep quantity and increase the face.
   A challenge succeeds only when actual count is below the bid. A Spot On call
   succeeds only when the count is exactly equal: then every other survivor takes
   one penalty; otherwise the caller takes one penalty. Two penalties eliminate
@@ -26,7 +26,7 @@
 The table waits for explicit responses rather than using a response timer. Coup
 claims and blocks require everyone eligible to pass or a player to challenge;
 once someone challenges that claim, the proof phase takes priority. Liar rounds
-show the result until every survivor is ready. The loser starts the next Liar
+show each die sequentially in the player row before the result, then wait until every survivor is ready. The loser starts the next Liar
 round when still alive; otherwise the next living seat starts. Elimination risk
 is shown as a neutral result, without weapon or poison animations. Each match
 winner receives one hub point. Aborted matches award none. Host can return to the

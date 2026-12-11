@@ -180,12 +180,12 @@ function renderArcadeCode(r,v,root){
   if(active&&master){const word=arcadeInput(p,'คำใบ้หนึ่งคำ','ห้ามใช้คำบนกระดาน');word.maxLength=35;const num=document.createElement('label');num.className='ag-field';num.textContent='จำนวนคำที่เกี่ยวข้อง';const count=document.createElement('select');for(let n=1;n<=9;n++){const opt=document.createElement('option');opt.value=n;opt.textContent=n;count.append(opt);}num.append(count);p.append(num);arcadeButton(p,'ส่งคำใบ้',()=>arcadeSend('code_clue',{word:word.value,number:Number(count.value)}));}
  }
  if(!done&&v.phase==='guess'){
-  const t=document.createElement('p');t.className='ag-wave-clue';t.textContent=`คำใบ้: ${v.clue.word} · ${v.clue.number}`;p.append(t);
-  if(active&&!master)arcadeButton(p,'จบตา',()=>arcadeSend('end_turn'),true);
+  const t=document.createElement('p');t.className='ag-wave-clue';t.textContent=`คำใบ้: ${v.clue.word} · ${v.clue.number} คำ | ทายแล้ว ${v.guesses}/${v.clue.number}`;p.append(t);
+  if(active&&!master)arcadeButton(p,'ผ่านเทิร์น',()=>arcadeSend('end_turn'),true);
  }
  const board=document.createElement('div');board.className='ag-code-grid';root.append(board);
- v.cells.forEach((cell,i)=>{const b=document.createElement('button');b.type='button';b.className='ag-code-cell'+(cell.key?' is-'+cell.key:'')+(cell.revealed?' is-open':'');b.textContent=cell.word;b.disabled=arcadeBusy||done||v.phase!=='guess'||!active||master||cell.revealed;b.title=cell.key&&master?'ทีม '+cell.key:'';b.onclick=()=>arcadeSend('code_guess',i);board.append(b);});
- const help=document.createElement('details');help.className='ag-details';help.innerHTML='<summary>กติกาสั้น ๆ</summary><p>หัวหน้าสายลับเห็นสีคำทั้งหมด ให้คำใบ้หนึ่งคำพร้อมตัวเลข ผู้ทายเปิดได้ไม่เกินตัวเลข+1 ใบ และหยุดเองได้</p><p>เปิดคำทีมตัวเองให้ครบก่อนชนะ คำกลางหรือคำทีมตรงข้ามจบตา เปิดมือสังหารแพ้ทันที</p>';root.append(help);
+ v.cells.forEach((cell,i)=>{const b=document.createElement('button');b.type='button';b.className='ag-code-cell'+(cell.key?' is-'+cell.key:'')+(cell.revealed?' is-open':'');b.textContent=cell.word;b.disabled=arcadeBusy||done||v.phase!=='guess'||!active||master||v.guesses>=v.clue?.number||cell.revealed;b.title=cell.key&&master?'ทีม '+cell.key:'';b.onclick=()=>arcadeSend('code_guess',i);board.append(b);});
+ const help=document.createElement('details');help.className='ag-details';help.innerHTML='<summary>กติกาสั้น ๆ</summary><p>หัวหน้าสายลับเห็นสีคำทั้งหมด ให้คำใบ้หนึ่งคำพร้อมตัวเลข ผู้ทายเปิดได้ไม่เกินจำนวนที่หัวหน้ากำหนด และกดผ่านเทิร์นก่อนครบได้</p><p>เปิดคำทีมตัวเองให้ครบก่อนชนะ คำกลางหรือคำทีมตรงข้ามจบตา เปิดมือสังหารแพ้ทันที</p>';root.append(help);
  arcadeHostControls(root,r,done);
 }
 function renderArcadeFake(r,v,root){
@@ -206,20 +206,20 @@ function renderArcadeFake(r,v,root){
   const title=document.createElement('h3');title.textContent='กระดานวาด';board.append(title);
   const canvas=document.createElement('canvas');canvas.width=900;canvas.height=520;canvas.className='ag-canvas';canvas.setAttribute('aria-label','ภาพวาดของผู้เล่น');board.append(canvas);
   const colors=['#376b88','#b15e4f','#688b50','#7d6694','#bf8b40','#4a8775','#7c5962','#497caa','#676c45'];
-  const ctx=canvas.getContext?.('2d');let points=[],drawing=false;
+  const ctx=canvas.getContext?.('2d');let points=[],pointer=null,finished=false;
   const paint=(stroke,color)=>{if(!ctx||!stroke.length)return;ctx.beginPath();ctx.moveTo(stroke[0][0]*.9,stroke[0][1]*.52);for(const [x,y] of stroke.slice(1))ctx.lineTo(x*.9,y*.52);ctx.strokeStyle=color;ctx.lineWidth=4;ctx.lineCap='round';ctx.lineJoin='round';ctx.stroke();};
   const repaint=()=>{if(!ctx)return;ctx.fillStyle='#fffdf9';ctx.fillRect(0,0,900,520);v.strokes.forEach(s=>paint(s.points,colors[v.artists.indexOf(s.by)%colors.length]));paint(points,colors[v.artists.indexOf(myId)%colors.length]);};repaint();
   if(myTurn){
-   const hint=document.createElement('p');hint.className='muted';hint.textContent='วาดเส้นเดียวด้วยเมาส์หรือนิ้ว แล้วยืนยัน';board.append(hint);
+   const hint=document.createElement('p');hint.className='muted';hint.textContent='กดเมาส์หรือนิ้วค้างแล้วลากได้ตามต้องการ เมื่อปล่อยจะส่งเส้นและจบตาทันที';board.append(hint);
    const pos=e=>{const box=canvas.getBoundingClientRect();return [Math.max(0,Math.min(1000,Math.round((e.clientX-box.left)/box.width*1000))),Math.max(0,Math.min(1000,Math.round((e.clientY-box.top)/box.height*1000)))];};
-   canvas.onpointerdown=e=>{e.preventDefault();points=[pos(e)];drawing=true;canvas.setPointerCapture?.(e.pointerId);repaint();};
-   canvas.onpointermove=e=>{if(!drawing)return;e.preventDefault();const point=pos(e);if(points.length<120&&(point[0]!==points.at(-1)[0]||point[1]!==points.at(-1)[1]))points.push(point);repaint();};
-   canvas.onpointerup=e=>{if(!drawing)return;e.preventDefault();drawing=false;send.disabled=points.length<2;};
-   const actions=document.createElement('div');actions.className='ag-actions';board.append(actions);
-   arcadeButton(actions,'ล้างเส้น',()=>{points=[];send.disabled=true;repaint();},true);
-   const send=arcadeButton(actions,'ส่งเส้นนี้',()=>arcadeSend('draw',points));send.disabled=true;
+   canvas.style.touchAction='none';
+   canvas.onpointerdown=e=>{if(finished||pointer!==null||arcadeBusy||e.button>0)return;e.preventDefault();points=[pos(e)];pointer=e.pointerId;canvas.setPointerCapture?.(pointer);repaint();};
+   const addPoint=e=>{const point=pos(e),prev=points.at(-1);if(point[0]===prev[0]&&point[1]===prev[1])return;points.push(point);paint([prev,point],colors[v.artists.indexOf(myId)%colors.length]);};
+   canvas.onpointermove=e=>{if(finished||pointer===null||e.pointerId!==pointer)return;e.preventDefault();for(const sample of e.getCoalescedEvents?.()||[e])addPoint(sample);};
+   const finishStroke=e=>{if(finished||pointer===null||e.pointerId!==pointer)return;e.preventDefault();if(e.type==='pointerup')addPoint(e);finished=true;pointer=null;if(points.length===1)points.push([...points[0]]);hint.textContent='ส่งเส้นแล้ว · รอผู้เล่นถัดไป';arcadeSend('draw',points);};
+   canvas.onpointerup=finishStroke;canvas.onpointercancel=finishStroke;canvas.onlostpointercapture=finishStroke;
   }
-  const order=document.createElement('p');order.className='muted';order.textContent='สีเส้นตามผู้วาด: '+v.artists.map((id,i)=>`${arcadeName(r,id)} (${i+1})`).join(' · ');board.append(order);
+  const order=document.createElement('div');order.className='ag-actions';order.setAttribute('aria-label','สีของผู้วาด');const colorNames=['ฟ้าเข้ม','แดงอิฐ','เขียว','ม่วง','ทอง','เขียวอมฟ้า','ชมพูหม่น','น้ำเงิน','เขียวมะกอก'];v.artists.forEach((id,i)=>{const item=document.createElement('span');item.style.cssText='display:inline-flex;align-items:center;gap:5px;padding:4px 8px';const label=document.createElement('span');label.textContent=arcadeName(r,id)+(id===myId?' (คุณ)':'');const swatch=document.createElement('span');swatch.style.cssText='display:inline-block;width:13px;height:13px;border-radius:50%;border:1px solid currentColor;background:'+colors[i];swatch.setAttribute('aria-hidden','true');item.append(label,swatch,document.createTextNode(colorNames[i]));order.append(item);});board.append(order);
  }
  if(v.phase==='vote'&&!done){const t=document.createElement('p');t.textContent=`โหวตแล้ว ${v.votes}/${v.artists.length} คน`;p.append(t);
   if(v.role!=='master'&&!v.voted){const actions=document.createElement('div');actions.className='ag-actions';p.append(actions);for(const id of v.artists.filter(id=>id!==myId))arcadeButton(actions,arcadeName(r,id),()=>arcadeSend('vote',id),true);}
@@ -228,7 +228,7 @@ function renderArcadeFake(r,v,root){
   if(v.role==='fake'){const input=arcadeInput(p,'คำที่ทุกคนวาด','ทายคำลับ');arcadeButton(p,'ยืนยันคำตอบ',()=>arcadeSend('fake_guess',input.value));}
  }
  if(done&&!v.result?.aborted){const t=document.createElement('p');t.textContent=`คำ: ${v.secret} · ศิลปินปลอม: ${arcadeName(r,v.fake)}`;p.append(t);}
- const help=document.createElement('details');help.className='ag-details';help.innerHTML='<summary>กติกาสั้น ๆ</summary><p>ผู้จัดคำเลือกหมวดและคำลับ ศิลปินทุกคนรู้คำ ยกเว้นศิลปินปลอมที่รู้แค่หมวด วาดคนละเส้นสองรอบโดยไม่เขียนตัวอักษร</p><p>ศิลปินโหวตหาคนปลอม ถ้าจับได้ คนปลอมยังทายคำได้อีกหนึ่งครั้ง ถ้าทายถูกคนปลอมกับผู้จัดคำชนะ</p>';root.append(help);
+ const help=document.createElement('details');help.className='ag-details';help.innerHTML='<summary>กติกาสั้น ๆ</summary><p>ผู้จัดคำเลือกหมวดและคำลับ ศิลปินทุกคนรู้คำ ยกเว้นศิลปินปลอมที่รู้แค่หมวด วาดคนละเส้นสองรอบโดยไม่เขียนตัวอักษร ลากได้ไม่จำกัดความยาว แต่ปล่อยเมาส์หรือนิ้วเมื่อใดจะจบตาทันที</p><p>ศิลปินโหวตหาคนปลอม ถ้าจับได้ คนปลอมยังทายคำได้อีกหนึ่งครั้ง ถ้าทายถูกคนปลอมกับผู้จัดคำชนะ</p>';root.append(help);
  arcadeHostControls(root,r,done);
 }
 function arcadeHostControls(root,r,done){
