@@ -99,6 +99,8 @@
   a.reveal={kind:type,challenger:id,bidder:last.by,loser:losers.length===1?losers[0]:null,losers,truthful,actual,cards:a.mode==='liar_deck'?[...last.cards]:[],dice:a.mode==='liar_dice'?Object.fromEntries(participants.map(p=>[p,[...a.people[p].dice]])):{},out:losers.some(p=>a.people[p].out),outPlayers:losers.filter(p=>a.people[p].out),starter:type==='spot_on'&&truthful?id:losers[0]};
   event(a,'reveal',a.reveal);a.ready={};a.phase='reveal';finish(r);return true;
  }
+ // Firebase omits empty arrays and objects from room snapshots.
+ function hydrateDeck(a){if(a.mode==='liar_deck'){a.discard||=[];a.unused||=[];for(const id of a.order)a.people[id].hand||=[];if(a.reveal){a.reveal.cards||=[];a.reveal.outPlayers||=[];}}return a;}
  function liarApply(r,id,type,value,rng){
   const a=r.tabletop;
   if(type==='ready'){
@@ -109,7 +111,7 @@
   if(type==='play'&&a.mode==='liar_deck'){
    const hand=a.people[id].hand;
    if(!Array.isArray(value)||value.length<1||value.length>3||new Set(value).size!==value.length||!value.every(n=>Number.isInteger(n)&&n>=0&&n<hand.length))return false;
-   if(a.last)a.discard.push(...a.last.cards);
+   if(a.last)a.discard.push(...(a.last.cards||[]));
    const cards=value.map(i=>hand[i]);a.people[id].hand=hand.filter((_,i)=>!value.includes(i));a.last={by:id,cards,count:cards.length};
    event(a,'play',{by:id,count:cards.length,rank:a.rank});const holders=living(a).filter(p=>a.people[p].hand.length);
    if(!holders.length){liarRound(a,rng,nextAfter(a,id));return true;}
@@ -125,14 +127,14 @@
  }
  function apply(r,id,type,value,revision,rng=Math.random){
   if(!GAMES[r?.gameMode]||r.status!=='tabletop_playing'||!r.tabletop||!r.players?.[id]||!r.tabletop.order.includes(id)||revision!=null&&revision!==r.tabletop.revision)return false;
-  const draft=clone(r),a=draft.tabletop;
+  const draft=clone(r),a=hydrateDeck(draft.tabletop);
   if(type==='abort'){
    if(id!==r.hostId)return false;draft.status='results';a.phase='finished';draft.result={type:a.mode,aborted:true,points:0};event(a,'abort',{by:id});
   }else if(a.mode==='coup'?!coupApply(draft,id,type,value,rng):!liarApply(draft,id,type,value,rng))return false;
   a.revision++;Object.assign(r,draft);return true;
  }
  function view(r,id){
-  const a=r?.tabletop;if(!a||!GAMES[r.gameMode])return null;
+  if(!r?.tabletop||!GAMES[r.gameMode])return null;const a=hydrateDeck(clone(r.tabletop));
   const pub={mode:a.mode,phase:a.phase,revision:a.revision,order:[...a.order],alive:living(a),actor:a.actor,round:a.round,turn:a.turn,history:clone(a.history),people:{},rank:a.rank||null,ready:clone(a.ready||{}),reveal:a.reveal?clone(a.reveal):null,pending:a.pending?clone(a.pending):null,loss:a.loss?clone(a.loss):null,proof:a.proof?clone(a.proof):null,bank:a.bank,deckCount:a.deck?.length||0,responders:a.mode==='coup'?responders(a):[]};
   if(a.mode==='coup')for(const p of a.order)pub.people[p]={coins:a.people[p].coins,cards:a.people[p].cards.map(c=>({revealed:c.revealed,role:c.revealed||p===id?c.role:null}))};
   else for(const p of a.order){const x=a.people[p];pub.people[p]={out:x.out,count:a.mode==='liar_deck'?x.hand.length:x.dice.length,pulls:x.pulls||0,penalties:x.penalties||0,...(p===id?(a.mode==='liar_deck'?{hand:[...x.hand]}:{dice:[...x.dice]}):{})};}

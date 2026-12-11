@@ -69,3 +69,7 @@ test('every new game completes full bot matches, serializes to RTDB JSON and awa
 });
 
 test('A bid of ones counts each one only once',()=>{const r=room('liar_dice',2),a=r.tabletop,[bidder,caller]=a.order;a.people[bidder].dice=[1,1,2,3,4];a.people[caller].dice=[1,2,3,4,5];act(r,bidder,'bid',{count:3,face:1});act(r,caller,'spot_on');assert.equal(r.tabletop.reveal.actual,3);assert.ok(r.tabletop.reveal.truthful);});
+
+// RTDB strips empty arrays, empty objects and null values from snapshots.
+function deckSnapshot(v){if(v==null)return undefined;if(Array.isArray(v))return v.length?v.map(deckSnapshot):undefined;if(typeof v==='object'){const o={};for(const [k,x] of Object.entries(v)){const y=deckSnapshot(x);if(y!==undefined)o[k]=y;}return Object.keys(o).length?o:undefined;}return v;}
+test('Liar Deck accepts consecutive plays after Firebase strips empty discard and hands',()=>{let r=deckSnapshot(room('liar_deck',4));for(let i=0;i<8;i++){const id=r.tabletop.actor;assert.ok(E.view(r,id).people[id].hand.length);act(r,id,'play',i<4?[0,1,2]:[0,1]);r=deckSnapshot(r);for(const p of r.tabletop.order)assert.doesNotThrow(()=>E.view(r,p));if(r.tabletop.phase!=='action')break;}assert.ok(r.tabletop.revision>=5);});
