@@ -7,9 +7,19 @@
   just_one:{name:'Just One',min:3,max:7,defaultCount:4,mark:'✎',tag:'ใบ้คำร่วมกัน · คำซ้ำถูกตัด',bots:false,help:'ผู้ทายเลือกเลข 1–5 คนอื่นใบ้หนึ่งคำ · 3–4 คนใบ้คนละสองคำ'},
   wavelength:{name:'Wavelength',min:2,max:10,defaultCount:4,mark:'◒',tag:'ใบ้ตำแหน่ง · ปรับหน้าปัด',bots:false,help:'เล่นร่วมกัน 8 รอบ คนใบ้เห็นเป้าหมาย คนอื่นช่วยกันปรับหน้าปัด'},
   codenames:{name:'Codenames',min:4,max:10,defaultCount:4,mark:'▦',tag:'ใบ้คำ · ค้นหาสายลับ',bots:false,help:'แบ่งสองทีมอัตโนมัติ ทีมละหนึ่งหัวหน้าสายลับ · ผู้ทายผลัดกันเปิดคำ'},
-  fake_artist:{name:'A Fake Artist Goes to New York',min:4,max:10,defaultCount:4,mark:'✽',tag:'วาดรูป · ตามหาคนไม่รู้คำ',bots:false,help:'หนึ่งคนเป็นผู้จัดคำ · คนอื่นวาดคนละหนึ่งเส้นสองรอบ แล้วโหวตหาศิลปินปลอม'}
+  fake_artist:{name:'A Fake Artist Goes to New York',min:4,max:10,defaultCount:4,mark:'✽',tag:'วาดรูป · ตามหาคนไม่รู้คำ',bots:false,help:'เลือกให้คนตั้งคำหรือระบบสุ่มคำ · วาดคนละหนึ่งเส้นสองรอบ แล้วโหวตหาศิลปินปลอม'}
  };
  const JUST_WORDS='ช้าง,รถไฟ,กาแฟ,ดวงจันทร์,ร่ม,ภูเขา,แมว,ทะเล,นาฬิกา,หุ่นยนต์,จักรยาน,โรงเรียน,ขนมปัง,นักบิน,สะพาน,มะม่วง,กล้อง,พายุ,กระเป๋า,ดอกไม้,คอมพิวเตอร์,ปลาโลมา,หนังสือ,ตู้เย็น,ฟุตบอล,ดวงดาว,เกาะ,ตลาด,เครื่องบิน,ป่า,ผีเสื้อ,น้ำตก,หมวก,เต่า,ช็อกโกแลต,วาฬ,ปราสาท,ลิฟต์,รถเมล์,พิซซ่า,โคมไฟ,สนามบิน,ไอศกรีม,หมาป่า,กีตาร์,สวนสัตว์,ส้ม,เต็นท์,ฝน,หมอน,พัดลม,แม่น้ำ,นักสืบ,เค้ก,มังกร,แมงมุม,โรงหนัง,ลูกโป่ง,โต๊ะ,คีย์บอร์ด,เรือ,รองเท้า,ดินสอ,สายรุ้ง,ปลาหมึก,เสือ,สิงโต,ปรอท,หมากรุก,กล้วย,ท้องฟ้า,รถถัง,ไวโอลิน,โทรศัพท์,น้ำแข็ง,สับปะรด,นักดนตรี,ลูกเต๋า,ประตู,เพชร,กระต่าย,ดาวอังคาร,เรือดำน้ำ,พีระมิด,กังหัน,พรม,อูฐ,หิมะ,สนามเด็กเล่น,เก้าอี้,ปลาวาฬ,แบตเตอรี่,มะเขือเทศ,รถแข่ง,พิพิธภัณฑ์'.split(',');
+ const FAKE_WORDS={
+  'สัตว์':'แมว,สุนัข,ช้าง,ยีราฟ,เต่า,กระต่าย,นกเพนกวิน,ปลาหมึก,จระเข้,ผีเสื้อ,หอยทาก,จิงโจ้',
+  'อาหาร':'พิซซ่า,ซูชิ,แฮมเบอร์เกอร์,ไอศกรีม,โดนัท,ไข่ดาว,ข้าวผัด,ขนมเค้ก,เฟรนช์ฟรายส์,ส้มตำ,ก๋วยเตี๋ยว,ป๊อปคอร์น',
+  'สิ่งของ':'ร่ม,นาฬิกา,แว่นตา,กระเป๋า,กรรไกร,โทรศัพท์,กุญแจ,โคมไฟ,แปรงสีฟัน,พัดลม,รองเท้า,กาต้มน้ำ',
+  'ยานพาหนะ':'จักรยาน,รถไฟ,เครื่องบิน,เรือใบ,รถบัส,รถถัง,รถแข่ง,เฮลิคอปเตอร์,เรือดำน้ำ,จรวด,รถพยาบาล,รถดับเพลิง',
+  'ธรรมชาติ':'ภูเขา,น้ำตก,สายรุ้ง,ดวงอาทิตย์,ดวงจันทร์,ต้นมะพร้าว,ภูเขาไฟ,ทะเล,พายุ,กระบองเพชร,ดอกทานตะวัน,เมฆ',
+  'สถานที่':'โรงเรียน,สวนสัตว์,สนามบิน,ปราสาท,โรงพยาบาล,สวนสนุก,ห้องสมุด,ร้านกาแฟ,ฟาร์ม,ชายหาด,ตลาด,โรงหนัง',
+  'กีฬาและกิจกรรม':'ฟุตบอล,บาสเกตบอล,แบดมินตัน,ว่ายน้ำ,ชกมวย,ยิงธนู,โบว์ลิ่ง,ตกปลา,เล่นสเกตบอร์ด,เล่นกีตาร์,เล่นเปียโน,ตั้งแคมป์',
+  'ตัวละครและอาชีพ':'นักบิน,นักดับเพลิง,พ่อครัว,หมอ,โจรสลัด,นักมายากล,เจ้าหญิง,หุ่นยนต์,แม่มด,นักบินอวกาศ,นักสืบ,นางเงือก'
+ };
  const SPECTRA=[['เงียบ','เสียงดัง'],['ธรรมดา','หรูหรา'],['น่าเบื่อ','ตื่นเต้น'],['โบราณ','ทันสมัย'],['เบา','หนัก'],['ปลอดภัย','เสี่ยง'],['ร้อน','เย็น'],['ราคาถูก','ราคาแพง'],['เล็ก','ใหญ่'],['ช้า','เร็ว'],['คุ้นเคย','แปลกใหม่'],['มีประโยชน์','ไร้ประโยชน์'],['เป็นทางการ','สบาย ๆ'],['ส่วนตัว','สาธารณะ'],['จริงจัง','ขำขัน'],['ธรรมชาติ','ประดิษฐ์'],['ง่าย','ยาก'],['น่ากลัว','น่ารัก'],['สั้น','ยาว'],['หวาน','ขม'],['สะอาด','สกปรก'],['สำคัญน้อย','สำคัญมาก']];
  const norm=s=>String(s||'').normalize('NFC').trim().toLocaleLowerCase().replace(/\s+/g,' ');
  const clone=x=>JSON.parse(JSON.stringify(x));
@@ -71,14 +81,16 @@
    a.revealed=[];a.remaining={red:9,blue:8};a.turn='red';a.phase='clue';a.clue=null;a.guesses=0;
   }
   if(a.mode==='fake_artist'){
-   a.master=a.order[0];a.artists=a.order.slice(1);a.fake=a.artists[Math.floor(rng()*a.artists.length)];
+   a.wordMode=r.fakeWordMode==='random'?'random':'manual';
+   a.master=a.wordMode==='random'?null:a.order[0];a.artists=a.wordMode==='random'?[...a.order]:a.order.slice(1);a.fake=a.artists[Math.floor(rng()*a.artists.length)];
    a.category='';a.secret='';a.phase='topic';a.strokes=[];a.turn=0;a.votes={};a.last=null;
+   if(a.wordMode==='random'){const categories=Object.keys(FAKE_WORDS);a.category=categories[Math.floor(rng()*categories.length)];const words=FAKE_WORDS[a.category].split(',');a.secret=words[Math.floor(rng()*words.length)];a.phase='draw';log(a,'fake_topic',{category:a.category});}
   }
   return true;
  }
  function fakeMove(r,id,type,value){
   const a=r.arcade;
-  if(a.phase==='topic'&&type==='topic'&&id===a.master&&value&&typeof value.category==='string'&&typeof value.secret==='string'&&norm(value.category).length>=2&&norm(value.category).length<=45&&norm(value.secret).length>=2&&norm(value.secret).length<=45&&norm(value.category)!==norm(value.secret)){
+  if(a.phase==='topic'&&a.wordMode!=='random'&&type==='topic'&&id===a.master&&value&&typeof value.category==='string'&&typeof value.secret==='string'&&norm(value.category).length>=2&&norm(value.category).length<=45&&norm(value.secret).length>=2&&norm(value.secret).length<=45&&norm(value.category)!==norm(value.secret)){
    a.category=value.category.trim();a.secret=value.secret.trim();a.phase='draw';log(a,'fake_topic',{category:a.category});return true;
   }
   if(a.phase==='draw'&&type==='draw'&&id===a.artists[a.turn%a.artists.length]&&Array.isArray(value)&&value.length>=2&&value.every(p=>Array.isArray(p)&&p.length===2&&p.every(n=>Number.isInteger(n)&&n>=0&&n<=1000))){
@@ -92,13 +104,13 @@
     const max=Math.max(...Object.values(counts));const leaders=a.artists.filter(p=>counts[p]===max);
     a.last={leaders,counts};
     if(leaders.length===1&&leaders[0]===a.fake){a.phase='fake_guess';log(a,'fake_caught',{by:a.fake});}
-    else finish(r,[a.master,a.fake]);
+    else finish(r,[a.master,a.fake].filter(Boolean));
    }
    return true;
   }
   if(a.phase==='fake_guess'&&type==='fake_guess'&&id===a.fake&&typeof value==='string'&&norm(value).length>=1&&norm(value).length<=80){
    const correct=norm(value)===norm(a.secret);a.last.guess=value.trim();a.last.correct=correct;
-   finish(r,correct?[a.master,a.fake]:a.artists.filter(p=>p!==a.fake));return true;
+   finish(r,correct?[a.master,a.fake].filter(Boolean):a.artists.filter(p=>p!==a.fake));return true;
   }
   return false;
  }
@@ -263,7 +275,7 @@
   }
   if(a.mode==='fake_artist'){
    const done=r.status==='results',role=id===a.master?'master':id===a.fake?'fake':'artist';
-   return {mode:a.mode,phase:a.phase,revision:a.revision,order:[...a.order],master:a.master,artists:[...a.artists],role,
+   return {mode:a.mode,phase:a.phase,revision:a.revision,order:[...a.order],master:a.master??null,wordMode:a.wordMode||'manual',artists:[...a.artists],role,
     fake:role==='master'||done||a.phase==='fake_guess'?a.fake:undefined,category:a.category,secret:role==='fake'&&!done?undefined:a.secret,
     turn:a.turn,drawer:a.phase==='draw'?a.artists[a.turn%a.artists.length]:null,strokes:clone(a.strokes),votes:Object.keys(a.votes).length,voted:Object.hasOwn(a.votes,id),last:a.last?clone(a.last):null,result:r.result?clone(r.result):null};
   }

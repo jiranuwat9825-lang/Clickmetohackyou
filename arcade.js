@@ -10,15 +10,19 @@ function arcadeSelect(prefix,mode,value){
 }
 function arcadeCreateSettings(mode){
  const meta=AG.GAMES[mode],count=Math.max(meta.min,Math.min(meta.max,meta.defaultCount||4));
+ $('arcadeCreateFakeOptions').hidden=mode!=='fake_artist';$('arcadeCreateFakeMode').value='manual';
  arcadeSelect('arcadeCreate',mode,count);$('arcadeCreateTitle').textContent='ตั้งค่า '+meta.name;$('arcadeCreateSummary').textContent=meta.help||meta.tag;
 }
 function renderArcadeLobby(r){
  const meta=AG.GAMES[r.gameMode],panel=$('arcadeLobbySettings'),count=Number(r.arcadeCount||meta.defaultCount||meta.min);
  panel.hidden=false;
- const key=[roomId,r.gameMode,count].join(':');if(panel.dataset.savedKey!==key){arcadeSelect('arcadeLobby',r.gameMode,count);panel.dataset.savedKey=key;}
+ const wordMode=r.fakeWordMode==='random'?'random':'manual';
+ $('arcadeLobbyFakeOptions').hidden=r.gameMode!=='fake_artist';
+ const key=[roomId,r.gameMode,count,wordMode].join(':');if(panel.dataset.savedKey!==key){arcadeSelect('arcadeLobby',r.gameMode,count);$('arcadeLobbyFakeMode').value=wordMode;panel.dataset.savedKey=key;}
+ $('arcadeLobbyFakeMode').disabled=!isHost||arcadeBusy;
  $('arcadeLobbyTitle').textContent='ตั้งค่า '+meta.name;
  $('arcadeLobbyCount').disabled=!isHost||arcadeBusy;$('arcadeLobbySave').hidden=!isHost;
- $('arcadeLobbySave').disabled=arcadeBusy||Number($('arcadeLobbyCount').value)===count;
+ $('arcadeLobbySave').disabled=arcadeBusy||(Number($('arcadeLobbyCount').value)===count&&(r.gameMode!=='fake_artist'||$('arcadeLobbyFakeMode').value===wordMode));
  $('arcadeLobbyHint').textContent=meta.help||meta.tag;
  $('arcadeBotTools').hidden=!isHost||!meta.bots;
  const players=Object.values(r.players||{}),bots=players.filter(p=>p.bot).length;
@@ -26,11 +30,11 @@ function renderArcadeLobby(r){
  $('arcadeAddBot').disabled=$('arcadeFillBots').disabled=arcadeBusy||players.length>=count;
  $('arcadeRemoveBots').disabled=arcadeBusy||!bots;
 }
-$('arcadeLobbyCount').onchange=()=>renderArcadeLobby(roomState);
+$('arcadeLobbyCount').onchange=$('arcadeLobbyFakeMode').onchange=()=>renderArcadeLobby(roomState);
 $('arcadeLobbySave').onclick=async()=>{
  if(!roomId||!isHost||arcadeBusy)return;
- const id=roomId,count=Number($('arcadeLobbyCount').value);arcadeBusy=true;
- try{const result=await getRef().transaction(r=>{const meta=AG.GAMES[r?.gameMode];if(id!==roomId||!meta||r.hostId!==myId||r.status!=='lobby'||!Number.isInteger(count)||count<meta.min||count>meta.max||Object.keys(r.players||{}).length>count)return;r.arcadeCount=count;r.lastActivityAt=TIMESTAMP();return r;},undefined,false);toast(result.committed?'บันทึกแล้ว':'ตรวจสอบจำนวนผู้เล่น',result.committed?'success':'error');}
+ const id=roomId,count=Number($('arcadeLobbyCount').value),wordMode=$('arcadeLobbyFakeMode').value==='random'?'random':'manual';arcadeBusy=true;
+ try{const result=await getRef().transaction(r=>{const meta=AG.GAMES[r?.gameMode];if(id!==roomId||!meta||r.hostId!==myId||r.status!=='lobby'||!Number.isInteger(count)||count<meta.min||count>meta.max||Object.keys(r.players||{}).length>count)return;r.arcadeCount=count;if(r.gameMode==='fake_artist')r.fakeWordMode=wordMode;r.lastActivityAt=TIMESTAMP();return r;},undefined,false);toast(result.committed?'บันทึกแล้ว':'ตรวจสอบจำนวนผู้เล่น',result.committed?'success':'error');}
  catch(e){error(e);}finally{arcadeBusy=false;if(id===roomId&&roomState)renderArcadeRoom(roomState);}
 };
 async function arcadeBots(action){
@@ -42,10 +46,10 @@ for(const [id,action] of [['arcadeAddBot','add'],['arcadeFillBots','fill'],['arc
 async function arcadeStart(){
  if(!roomId||!isHost||arcadeBusy)return;
  const r=roomState,id=roomId,round=r.gamesPlayed||0,ids=Object.keys(r.players||{}),count=Number(r.arcadeCount||AG.GAMES[r.gameMode].min);
- if(Number($('arcadeLobbyCount').value)!==count){toast('บันทึกจำนวนผู้เล่นก่อนเริ่มเกม','error');return;}
+ if(Number($('arcadeLobbyCount').value)!==count||(r.gameMode==='fake_artist'&&$('arcadeLobbyFakeMode').value!==(r.fakeWordMode==='random'?'random':'manual'))){toast('บันทึกการตั้งค่าก่อนเริ่มเกม','error');return;}
  const prepared=copyPack(r);if(!AG.setup(prepared,ids))return;
  arcadeBusy=true;
- try{await getRef().transaction(x=>{if(id!==roomId||!x||x.status!=='lobby'||x.hostId!==myId||x.gameMode!==r.gameMode||(x.gamesPlayed||0)!==round||Number(x.arcadeCount||AG.GAMES[x.gameMode]?.min)!==count||Object.keys(x.players||{}).length!==ids.length||!ids.every(p=>x.players[p]))return;for(const key of ['arcade','gamePlayers','playerProfiles','result','gamesPlayed','status'])x[key]=prepared[key];x.lastActivityAt=TIMESTAMP();return x;},undefined,false);}
+ try{await getRef().transaction(x=>{if(id!==roomId||!x||x.status!=='lobby'||x.hostId!==myId||x.gameMode!==r.gameMode||(x.gamesPlayed||0)!==round||Number(x.arcadeCount||AG.GAMES[x.gameMode]?.min)!==count||(r.gameMode==='fake_artist'&&(x.fakeWordMode||'manual')!==(r.fakeWordMode||'manual'))||Object.keys(x.players||{}).length!==ids.length||!ids.every(p=>x.players[p]))return;for(const key of ['arcade','gamePlayers','playerProfiles','result','gamesPlayed','status'])x[key]=prepared[key];x.lastActivityAt=TIMESTAMP();return x;},undefined,false);}
  catch(e){error(e);}finally{arcadeBusy=false;if(id===roomId&&roomState)renderArcadeRoom(roomState);}
 }
 async function arcadeSend(type,value){
@@ -69,7 +73,7 @@ async function arcadeReturn(){
 function renderArcadeRoom(r){
  const meta=AG.GAMES[r.gameMode];if(!meta)return;
  $('roomTitle').textContent=r.roomName||'ห้อง '+roomId;$('roomCode').textContent=r.roomCode||roomId;
- $('roomMeta').textContent=meta.name+' · '+(r.arcadeCount||meta.min)+' คน · '+meta.tag;
+ $('roomMeta').textContent=meta.name+' · '+(r.arcadeCount||meta.min)+' คน · '+meta.tag+(r.gameMode==='fake_artist'?' · '+(r.fakeWordMode==='random'?'สุ่มคำ':'คนตั้งคำ'):'');
  $('roomScoreboard').hidden=true;$('roomScoreboard').parentElement.classList.add('avalon-layout');
  $('deleteRoomBtn').hidden=!(isHost&&r.status==='lobby');
  if(r.status==='finished'){showScreen('grandFinalScreen');renderGrandFinal(r);return;}
@@ -190,7 +194,7 @@ function renderArcadeCode(r,v,root){
 }
 function renderArcadeFake(r,v,root){
  const done=r.status==='results',myTurn=v.phase==='draw'&&v.drawer===myId;
- const p=arcadeBase(root,'A Fake Artist Goes to New York','วาดคนละเส้น · จับคนไม่รู้คำ',`${Math.min(v.turn,2*v.artists.length)}/${2*v.artists.length} เส้น`);
+ const p=arcadeBase(root,'A Fake Artist Goes to New York',(v.wordMode==='random'?'สุ่มคำ · ทุกคนร่วมวาด':'คนตั้งคำ · จับคนไม่รู้คำ'),`${Math.min(v.turn,2*v.artists.length)}/${2*v.artists.length} เส้น`);
  const info=document.createElement('p');info.className='ag-status';info.textContent=done?v.result?.aborted?'ยุติเกมแล้ว':`${v.result?.winners?.map(id=>arcadeName(r,id)).join(', ')} ชนะ`:v.phase==='topic'?`รอ ${arcadeName(r,v.master)} ตั้งคำ`:v.phase==='draw'?`ตาของ ${arcadeName(r,v.drawer)} · รอบ ${Math.floor(v.turn/v.artists.length)+1}/2`:v.phase==='vote'?'โหวตว่าใครคือศิลปินปลอม':`จับศิลปินปลอมได้ · รอทายคำสุดท้าย`;p.append(info);
  const role=document.createElement('p');role.textContent=v.role==='master'?'คุณเป็นผู้จัดคำ (ไม่ต้องวาด)':v.role==='fake'?'คุณเป็นศิลปินปลอม · รู้แค่หมวด':'คุณเป็นศิลปิน · ช่วยกันวาด';p.append(role);
  if(v.phase==='topic'&&!done&&v.role==='master'){
@@ -205,7 +209,7 @@ function renderArcadeFake(r,v,root){
   const board=document.createElement('section');board.className='ag-drawing';root.append(board);
   const title=document.createElement('h3');title.textContent='กระดานวาด';board.append(title);
   const canvas=document.createElement('canvas');canvas.width=900;canvas.height=520;canvas.className='ag-canvas';canvas.setAttribute('aria-label','ภาพวาดของผู้เล่น');board.append(canvas);
-  const colors=['#376b88','#b15e4f','#688b50','#7d6694','#bf8b40','#4a8775','#7c5962','#497caa','#676c45'];
+  const colors=['#376b88','#b15e4f','#688b50','#7d6694','#bf8b40','#4a8775','#7c5962','#497caa','#676c45','#ce528c'];
   const ctx=canvas.getContext?.('2d');let points=[],pointer=null,finished=false;
   const paint=(stroke,color)=>{if(!ctx||!stroke.length)return;ctx.beginPath();ctx.moveTo(stroke[0][0]*.9,stroke[0][1]*.52);for(const [x,y] of stroke.slice(1))ctx.lineTo(x*.9,y*.52);ctx.strokeStyle=color;ctx.lineWidth=4;ctx.lineCap='round';ctx.lineJoin='round';ctx.stroke();};
   const repaint=()=>{if(!ctx)return;ctx.fillStyle='#fffdf9';ctx.fillRect(0,0,900,520);v.strokes.forEach(s=>paint(s.points,colors[v.artists.indexOf(s.by)%colors.length]));paint(points,colors[v.artists.indexOf(myId)%colors.length]);};repaint();
@@ -219,7 +223,7 @@ function renderArcadeFake(r,v,root){
    const finishStroke=e=>{if(finished||pointer===null||e.pointerId!==pointer)return;e.preventDefault();if(e.type==='pointerup')addPoint(e);finished=true;pointer=null;if(points.length===1)points.push([...points[0]]);hint.textContent='ส่งเส้นแล้ว · รอผู้เล่นถัดไป';arcadeSend('draw',points);};
    canvas.onpointerup=finishStroke;canvas.onpointercancel=finishStroke;canvas.onlostpointercapture=finishStroke;
   }
-  const order=document.createElement('div');order.className='ag-actions';order.setAttribute('aria-label','สีของผู้วาด');const colorNames=['ฟ้าเข้ม','แดงอิฐ','เขียว','ม่วง','ทอง','เขียวอมฟ้า','ชมพูหม่น','น้ำเงิน','เขียวมะกอก'];v.artists.forEach((id,i)=>{const item=document.createElement('span');item.style.cssText='display:inline-flex;align-items:center;gap:5px;padding:4px 8px';const label=document.createElement('span');label.textContent=arcadeName(r,id)+(id===myId?' (คุณ)':'');const swatch=document.createElement('span');swatch.style.cssText='display:inline-block;width:13px;height:13px;border-radius:50%;border:1px solid currentColor;background:'+colors[i];swatch.setAttribute('aria-hidden','true');item.append(label,swatch,document.createTextNode(colorNames[i]));order.append(item);});board.append(order);
+  const order=document.createElement('div');order.className='ag-actions';order.setAttribute('aria-label','สีของผู้วาด');const colorNames=['ฟ้าเข้ม','แดงอิฐ','เขียว','ม่วง','ทอง','เขียวอมฟ้า','ชมพูหม่น','น้ำเงิน','เขียวมะกอก','ชมพูสด'];v.artists.forEach((id,i)=>{const item=document.createElement('span');item.style.cssText='display:inline-flex;align-items:center;gap:5px;padding:4px 8px';const label=document.createElement('span');label.textContent=arcadeName(r,id)+(id===myId?' (คุณ)':'');const swatch=document.createElement('span');swatch.style.cssText='display:inline-block;width:13px;height:13px;border-radius:50%;border:1px solid currentColor;background:'+colors[i];swatch.setAttribute('aria-hidden','true');const colorText=document.createElement('span');colorText.textContent=colorNames[i];item.append(label,swatch,colorText);order.append(item);});board.append(order);
  }
  if(v.phase==='vote'&&!done){const t=document.createElement('p');t.textContent=`โหวตแล้ว ${v.votes}/${v.artists.length} คน`;p.append(t);
   if(v.role!=='master'&&!v.voted){const actions=document.createElement('div');actions.className='ag-actions';p.append(actions);for(const id of v.artists.filter(id=>id!==myId))arcadeButton(actions,arcadeName(r,id),()=>arcadeSend('vote',id),true);}
@@ -228,7 +232,7 @@ function renderArcadeFake(r,v,root){
   if(v.role==='fake'){const input=arcadeInput(p,'คำที่ทุกคนวาด','ทายคำลับ');arcadeButton(p,'ยืนยันคำตอบ',()=>arcadeSend('fake_guess',input.value));}
  }
  if(done&&!v.result?.aborted){const t=document.createElement('p');t.textContent=`คำ: ${v.secret} · ศิลปินปลอม: ${arcadeName(r,v.fake)}`;p.append(t);}
- const help=document.createElement('details');help.className='ag-details';help.innerHTML='<summary>กติกาสั้น ๆ</summary><p>ผู้จัดคำเลือกหมวดและคำลับ ศิลปินทุกคนรู้คำ ยกเว้นศิลปินปลอมที่รู้แค่หมวด วาดคนละเส้นสองรอบโดยไม่เขียนตัวอักษร ลากได้ไม่จำกัดความยาว แต่ปล่อยเมาส์หรือนิ้วเมื่อใดจะจบตาทันที</p><p>ศิลปินโหวตหาคนปลอม ถ้าจับได้ คนปลอมยังทายคำได้อีกหนึ่งครั้ง ถ้าทายถูกคนปลอมกับผู้จัดคำชนะ</p>';root.append(help);
+ const help=document.createElement('details');help.className='ag-details';help.innerHTML='<summary>กติกาสั้น ๆ</summary><p>โหมดคนตั้งคำ: ผู้จัดคำเลือกหมวดและคำลับ โหมดสุ่มคำ: ระบบสุ่มหมวดและคำลับให้ ทุกคนร่วมวาด ศิลปินทุกคนรู้คำ ยกเว้นศิลปินปลอมที่รู้แค่หมวด วาดคนละเส้นสองรอบโดยไม่เขียนตัวอักษร ลากได้ไม่จำกัดความยาว แต่ปล่อยเมาส์หรือนิ้วเมื่อใดจะจบตาทันที</p><p>ศิลปินโหวตหาคนปลอม ถ้าจับได้ คนปลอมยังทายคำได้อีกหนึ่งครั้ง ถ้าทายถูกคนปลอมชนะ (รวมผู้จัดคำถ้ามี)</p>';root.append(help);
  arcadeHostControls(root,r,done);
 }
 function arcadeHostControls(root,r,done){

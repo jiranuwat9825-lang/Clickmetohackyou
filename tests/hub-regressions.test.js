@@ -453,3 +453,5 @@ test('custom settings persist through the create and start buttons, and dirty lo
  await h.element('startBtn').onclick();assert.equal(h.getRoom().status,'whoami_prepare');
  assert.equal(h.getRoom().whoCustomDeadline,1_150_000);assert.equal(h.getRoom().whoCustomRoundSettings.maxGuesses,4);
 });
+
+test('Fake Artist lobby saves automatic word mode and starts with all four drawing',async()=>{const h=loadHub(),r=base('fake_artist');r.status='lobby';r.players.d={name:'D'};r.arcadeCount=4;h.setRoom(r);h.run('renderArcadeRoom(roomState)');h.element('arcadeLobbyFakeMode').value='random';h.element('arcadeLobbyFakeMode').onchange();assert.equal(h.element('arcadeLobbySave').disabled,false);await h.element('arcadeLobbySave').onclick();h.sync();assert.equal(h.getRoom().fakeWordMode,'random');h.run('renderArcadeRoom(roomState)');await h.element('startBtn').onclick();h.sync();assert.equal(h.getRoom().arcade.phase,'draw');assert.equal(h.getRoom().arcade.artists.length,4);assert.deepEqual(h.errors,[]);});
